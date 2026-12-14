@@ -7,6 +7,19 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(url);
+assert.equal(await page.locator('#analyticsOpt').isChecked(),false);
+assert.equal(await page.evaluate(()=>analyticsActive),false);
+const posted=[];
+await page.route('**/expo-stats.php',async route=>{if(route.request().method()==='GET')await route.fulfill({status:200,contentType:'application/json',body:'{"enabled":true}'});else{posted.push(route.request().postDataJSON());await route.fulfill({status:204});}});
+await page.locator('#analyticsOpt').check();
+await page.waitForFunction(()=>analyticsActive===true);
+await page.waitForFunction(()=>analyticsLast.has('view:-1:-1'));
+await page.locator('#analyticsOpt').uncheck();
+assert.equal(await page.evaluate(()=>analyticsActive),false);
+await page.waitForTimeout(100);
+assert.deepEqual(posted,[{event:'view',hall:-1,booth:-1}]);
+await page.unroute('**/expo-stats.php');
+
 await page.locator('#guideQuery').fill('AGV для склада');
 await page.locator('#guideForm button[type=submit]').click();
 assert.ok(await page.locator('#guideResults article').count()>0);

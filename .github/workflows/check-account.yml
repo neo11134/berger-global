@@ -90,3 +90,5 @@ jobs:
           BERGER_CRM_TEST=1 php backend/account.php crm-test
           BERGER_TRADE_TEST=1 php backend/account.php trade-test
           BERGER_EXPO_TEST=1 php backend/account.php expo-test
+          php -l backend/expo_stats.php
+          php backend/test_expo_stats.php
