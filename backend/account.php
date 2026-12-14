@@ -31,27 +31,65 @@ try{
     $db->exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
     $db->exec("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,hash TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),products TEXT NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,request_id TEXT NOT NULL,UNIQUE(user_id,request_id));
-    CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,started INTEGER NOT NULL,count INTEGER NOT NULL)");
+    CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,started INTEGER NOT NULL,count INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS admins(user_id INTEGER PRIMARY KEY REFERENCES users(id));
+    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS orders_user_created ON orders(user_id,created);
+    CREATE INDEX IF NOT EXISTS orders_status_created ON orders(status,created)");
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
+function audit(string $actor,string $action,string $target): void {
+    query('INSERT INTO audit(actor,action,target,created) VALUES(?,?,?,?)',[$actor,$action,$target,time()]);
+}
+function changeOrder(string $id,string $state,string $actor): bool {
+    global $db;
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id)||!in_array($state,STATES,true))return false;
+    $allowed=['new'=>['review','cancelled'],'review'=>['accepted','cancelled'],'accepted'=>['closed','cancelled'],'closed'=>[],'cancelled'=>[]];
+    $db->beginTransaction();
+    try {
+        $row=query('SELECT status FROM orders WHERE id=?',[$id])->fetch();
+        if(!$row||!in_array($state,$allowed[$row['status']]??[],true)){$db->rollBack();return false;}
+        $changed=query('UPDATE orders SET status=? WHERE id=? AND status=?',[$state,$id,$row['status']])->rowCount();
+        if($changed!==1){$db->rollBack();return false;}
+        audit($actor,'order:'.$row['status'].'->'.$state,$id);
+        $db->commit();return true;
+    } catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
     $cmd=$argv[1]??'';
     if($cmd==='init'){echo "Database initialized\n";exit;}
-    if($cmd==='invite'){
+    if($cmd==='invite'||$cmd==='invite-admin'){
         $email=strtolower(trim($argv[2]??''));
         if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>254)fail(400,'Invalid email');
         // Password is read from stdin, never argv. Provision using a secure non-echoing input method.
         $password=rtrim((string)fgets(STDIN),"\r\n");
         if(strlen($password)<14||strlen($password)>72)fail(400,'Password must be 14–72 bytes');
-        query('INSERT INTO users(email,hash) VALUES(?,?)',[$email,password_hash($password,PASSWORD_DEFAULT)]);
+        $db->beginTransaction();
+        try{
+            query('INSERT INTO users(email,hash) VALUES(?,?)',[$email,password_hash($password,PASSWORD_DEFAULT)]);
+            $id=(int)$db->lastInsertId();
+            if($cmd==='invite-admin')query('INSERT INTO admins(user_id) VALUES(?)',[$id]);
+            audit('cli',$cmd,(string)$id);$db->commit();
+        }catch(Throwable $x){if($db->inTransaction())$db->rollBack();fail(400,'Account could not be created');}
         echo "Account created\n";exit;
     }
     if($cmd==='status'){
         $id=$argv[2]??'';$state=$argv[3]??'';
         if(!in_array($state,STATES,true)||!preg_match('/^[a-f0-9]{32}$/D',$id))fail(400,'Invalid status or order ID');
-        $s=query('UPDATE orders SET status=? WHERE id=?',[$state,$id]);echo "Updated: ".$s->rowCount()."\n";exit;
+        if(!changeOrder($id,$state,'cli'))fail(400,'Invalid transition or unknown order');
+        echo "Updated: 1\n";exit;
     }
-    fail(400,'Commands: test, init, invite EMAIL (password via stdin), status ORDER_ID STATE');
+    if($cmd==='disable'||$cmd==='enable'){
+        $email=strtolower(trim($argv[2]??''));
+        $row=query('SELECT id FROM users WHERE email=?',[$email])->fetch();
+        if(!$row)fail(400,'Unknown account');
+        $db->beginTransaction();
+        try{query('UPDATE users SET enabled=? WHERE id=?',[$cmd==='enable'?1:0,$row['id']]);audit('cli',$cmd,(string)$row['id']);$db->commit();}
+        catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+        echo "Updated\n";exit;
+    }
+    fail(400,'Commands: test, init, invite EMAIL, invite-admin EMAIL (password via stdin), status ORDER_ID STATE, disable EMAIL, enable EMAIL');
 }
 if(($_SERVER['HTTPS']??'')!=='on'&&($_SERVER['HTTPS']??'')!=='1')fail(403,'HTTPS required');
 header('Cache-Control: no-store, private');
@@ -78,7 +116,7 @@ function throttle(string $bucket): bool {
         $db->exec('COMMIT');return true;
     }catch(Throwable $x){$db->exec('ROLLBACK');throw $x;}
 }
-$user=isset($_SESSION['uid'])?query('SELECT id,email FROM users WHERE id=? AND enabled=1',[(int)$_SESSION['uid']])->fetch():false;
+$user=isset($_SESSION['uid'])?query('SELECT id,email,EXISTS(SELECT 1 FROM admins WHERE user_id=users.id) AS is_admin FROM users WHERE id=? AND enabled=1',[(int)$_SESSION['uid']])->fetch():false;
 if(!$user)unset($_SESSION['uid']);
 $error='';
 if($_SERVER['REQUEST_METHOD']==='POST'){
@@ -98,7 +136,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $error='Неверный email или пароль.';
     }elseif($action==='logout'&&$user){
         $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
-    }elseif($action==='order'&&$user){
+    }elseif($action==='admin_status'&&$user&&(int)$user['is_admin']===1){
+        $id=$_POST['order_id']??null;$state=$_POST['state']??null;
+        if(!is_string($id)||!is_string($state)||!changeOrder($id,$state,'admin:'.$user['id']))fail(400,'Invalid order transition');
+        redirect();
+    }elseif($action==='order'&&$user&&(int)$user['is_admin']===0){
         $items=$_POST['products']??[];$rid=$_POST['request_id']??'';
         if(!is_array($items)||count($items)>10||!is_string($rid)||!preg_match('/^[a-f0-9]{32}$/D',$rid)||count(array_filter($items,'is_string'))!==count($items))fail(400,'Invalid order');
         try{[$ids,$total]=quote($items);}catch(InvalidArgumentException $x){fail(400,'Invalid product selection');}
@@ -110,4 +152,21 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 $csrf=e($_SESSION['csrf']);
 ?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>BERGER — кабинет клиента</title><style>body{margin:0;background:#eff4f8;color:#102a43;font:16px/1.5 system-ui}header{background:#102a43;color:#fff;padding:22px}main{max-width:900px;margin:auto;padding:20px}section{background:white;border:1px solid #d5e0e9;padding:24px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #aab9c8}button{background:#226b9b;color:white;border:0;padding:12px 20px;font:inherit;cursor:pointer}small{color:#52697d}a{color:inherit}article{border-top:1px solid #d5e0e9;padding:12px 0;overflow-wrap:anywhere}</style></head><body><header><a href="/">BERGER GLOBAL</a><h1>Кабинет клиента</h1></header><main>
 <?php if(!$user):?><section><h2>Вход по приглашению</h2><p>Доступ предоставляется командой BERGER. Самостоятельная регистрация пока закрыта.</p><?php if($error):?><p role="alert"><?=e($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="login"><label>Email<input type="email" name="email" required maxlength="254" autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><button>Войти</button></form></section>
-<?php else:?><section><p><?=e($user['email'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form></section><section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p></article><?php endforeach;?></section><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>
+<?php else:?><section><p><?=e($user['email'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form></section><?php if((int)$user['is_admin']===1):?>
+<section><h2>Панель администратора</h2><p>Заявки на приобретение. Суммы не являются поступившей оплатой.</p>
+<?php $stats=query('SELECT status,COUNT(*) AS n FROM orders GROUP BY status')->fetchAll();foreach($stats as $stat):?><p><?=e(orderStateLabel($stat['status']))?>: <?=(int)$stat['n']?></p><?php endforeach;?>
+</section><section><h2>Заявки клиентов</h2>
+<form method="get"><label>Статус <select name="filter"><option value="">Все</option><?php foreach(STATES as $st):?><option value="<?=e($st)?>" <?=($_GET['filter']??'')===$st?'selected':''?>><?=e(orderStateLabel($st))?></option><?php endforeach;?></select></label><button>Показать</button></form>
+<?php $filter=$_GET['filter']??'';if(!is_string($filter)||($filter!==''&&!in_array($filter,STATES,true)))fail(400,'Invalid filter');
+$page=filter_var($_GET['page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$offset=($page-1)*50;$params=$filter===''?[]:[$filter];
+$rows=query('SELECT orders.*,users.email FROM orders JOIN users ON users.id=orders.user_id '.($filter===''?'':'WHERE orders.status=? ').'ORDER BY orders.created DESC,orders.id DESC LIMIT 51 OFFSET '.(int)$offset,$params)->fetchAll();
+$more=count($rows)>50;$rows=array_slice($rows,0,50);
+$allowed=['new'=>['review','cancelled'],'review'=>['accepted','cancelled'],'accepted'=>['closed','cancelled'],'closed'=>[],'cancelled'=>[]];
+if(!$rows):?><p>Заявок нет.</p><?php endif;foreach($rows as $o):?>
+<article><strong><?=e($o['email'])?></strong><p><?=e($o['id'])?> · <?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC</p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?> — <?=number_format($o['total'],0,',',' ')?> ₽</p><p><?=e(orderStateLabel($o['status']))?></p>
+<?php if(!empty($allowed[$o['status']])):?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="admin_status"><input type="hidden" name="order_id" value="<?=e($o['id'])?>"><label>Новый статус <select name="state"><?php foreach($allowed[$o['status']] as $st):?><option value="<?=e($st)?>"><?=e(orderStateLabel($st))?></option><?php endforeach;?></select></label><button>Изменить статус</button></form><?php endif;?></article><?php endforeach;?>
+<p><?php if($page>1):?><a href="?filter=<?=e(rawurlencode($filter))?>&amp;page=<?=$page-1?>">← Назад</a> · <?php endif;?>Страница <?=$page?><?php if($more):?> · <a href="?filter=<?=e(rawurlencode($filter))?>&amp;page=<?=$page+1?>">Далее →</a><?php endif;?></p></section>
+<section><h2>Клиенты</h2><p>Последние 100 учётных записей. Создание и блокировка выполняются оператором через защищённую командную строку.</p><?php foreach(query('SELECT users.id,email,enabled,EXISTS(SELECT 1 FROM admins WHERE user_id=users.id) AS is_admin FROM users ORDER BY id DESC LIMIT 100')->fetchAll() as $u):?><article><?=e($u['email'])?> · <?=((int)$u['is_admin']===1?'Администратор':'Клиент')?> · <?=((int)$u['enabled']===1?'Активен':'Отключён')?></article><?php endforeach;?></section>
+<section><h2>Журнал действий</h2><?php foreach(query('SELECT actor,action,target,created FROM audit ORDER BY id DESC LIMIT 50')->fetchAll() as $a):?><article><?=e(gmdate('Y-m-d H:i',$a['created']))?> UTC · <?=e($a['actor'])?> · <?=e($a['action'])?> · <?=e($a['target'])?></article><?php endforeach;?></section>
+<?php else:?><section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p></article><?php endforeach;?></section><?php endif;?><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>

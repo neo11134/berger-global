@@ -16,3 +16,6 @@ This implementation is deliberately outside the existing 37-file public deployme
 5. Establish private database backups, never include them in GitHub or public web-root archives. Provision accounts via CLI without exposing passwords in shell history or logs. Order status changes are via CLI, not a finished administration panel.
 
 Pricing is indicative; the account records enquiries, not payments or contract acceptance. The source can be public, but all runtime secrets and customer records must remain outside it.
+
+## Administration (staging)
+A separate admin role is provisioned only via CLI `invite-admin EMAIL`, password via secure stdin. Existing customers remain unprivileged. The administrator sees a paginated, status-filtered order queue, recent accounts and audit entries. Status changes follow new → review → accepted → closed, with cancellation permitted before closure. Customer accounts cannot invoke administrator actions. CLI enable/disable commands affect future authorized requests; operational review of session invalidation and recovery is required before launch. The public demos remain freely accessible, and there is no license enforcement or payment processing. Test admin/customer separation and order transitions before enabling production.
