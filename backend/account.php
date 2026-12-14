@@ -35,7 +35,10 @@ try{
     CREATE TABLE IF NOT EXISTS admins(user_id INTEGER PRIMARY KEY REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,created INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS orders_user_created ON orders(user_id,created);
-    CREATE INDEX IF NOT EXISTS orders_status_created ON orders(status,created)");
+    CREATE INDEX IF NOT EXISTS orders_status_created ON orders(status,created);
+    CREATE TABLE IF NOT EXISTS payment_confirmations(order_id TEXT PRIMARY KEY REFERENCES orders(id), reference TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL, confirmed INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS licenses(id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), product TEXT NOT NULL, issued INTEGER NOT NULL, revoked INTEGER, UNIQUE(order_id,product));
+    CREATE INDEX IF NOT EXISTS licenses_order ON licenses(order_id)");
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
 function audit(string $actor,string $action,string $target): void {
@@ -51,9 +54,54 @@ function changeOrder(string $id,string $state,string $actor): bool {
         if(!$row||!in_array($state,$allowed[$row['status']]??[],true)){$db->rollBack();return false;}
         $changed=query('UPDATE orders SET status=? WHERE id=? AND status=?',[$state,$id,$row['status']])->rowCount();
         if($changed!==1){$db->rollBack();return false;}
+        if($state==='cancelled'){
+            query('UPDATE licenses SET revoked=? WHERE order_id=? AND revoked IS NULL',[time(),$id]);
+            audit($actor,'license:revoke-cancelled-order',$id);
+        }
         audit($actor,'order:'.$row['status'].'->'.$state,$id);
         $db->commit();return true;
     } catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+// Manual reconciliation only. A CLI operator must verify actual settlement externally.
+function confirmPayment(string $id,string $reference,int $amount): bool {
+    global $db;
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id)||!preg_match('/^[A-Za-z0-9_.:-]{4,100}$/D',$reference)||$amount<=0)return false;
+    $db->beginTransaction();
+    try{
+        $o=query('SELECT total,status FROM orders WHERE id=?',[$id])->fetch();
+        if(!$o||!in_array($o['status'],['accepted','closed'],true)||(int)$o['total']!==$amount){$db->rollBack();return false;}
+        $prior=query('SELECT reference,amount FROM payment_confirmations WHERE order_id=?',[$id])->fetch();
+        if($prior){$db->rollBack();return $prior['reference']===$reference&&(int)$prior['amount']===$amount;}
+        if(query('SELECT 1 FROM payment_confirmations WHERE reference=?',[$reference])->fetchColumn()){$db->rollBack();return false;}
+        query('INSERT INTO payment_confirmations(order_id,reference,amount,confirmed) VALUES(?,?,?,?)',[$id,$reference,$amount,time()]);
+        audit('cli','payment:manual-confirmation',$id);$db->commit();return true;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function issueLicenses(string $id): bool {
+    global $db;
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id))return false;
+    $db->beginTransaction();
+    try{
+        $o=query('SELECT orders.products,orders.status,orders.total,payment_confirmations.amount,users.enabled FROM orders JOIN payment_confirmations ON payment_confirmations.order_id=orders.id JOIN users ON users.id=orders.user_id WHERE orders.id=?',[$id])->fetch();
+        if(!$o||!in_array($o['status'],['accepted','closed'],true)||(int)$o['enabled']!==1||(int)$o['amount']!==(int)$o['total']){$db->rollBack();return false;}
+        $ids=json_decode($o['products'],true,512,JSON_THROW_ON_ERROR);
+        [$ids,$ignored]=quote($ids);
+        foreach($ids as $product){
+            $created=query('INSERT INTO licenses(id,order_id,product,issued) VALUES(?,?,?,?) ON CONFLICT(order_id,product) DO NOTHING',[bin2hex(random_bytes(16)),$id,$product,time()])->rowCount();
+            if($created) audit('cli','license:issue:'.$product,$id);
+        }
+        $db->commit();return true;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function revokeLicense(string $id): bool {
+    global $db;
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id))return false;
+    $db->beginTransaction();
+    try{
+        $n=query('UPDATE licenses SET revoked=? WHERE id=? AND revoked IS NULL',[time(),$id])->rowCount();
+        if($n!==1){$db->rollBack();return false;}
+        audit('cli','license:revoke',$id);$db->commit();return true;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
 }
 function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
@@ -89,7 +137,20 @@ if(PHP_SAPI==='cli'){
         catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
         echo "Updated\n";exit;
     }
-    fail(400,'Commands: test, init, invite EMAIL, invite-admin EMAIL (password via stdin), status ORDER_ID STATE, disable EMAIL, enable EMAIL');
+    if($cmd==='confirm-payment'){
+        $amount=filter_var($argv[4]??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if($amount===false||!confirmPayment($argv[2]??'',$argv[3]??'',$amount))fail(400,'Invalid or conflicting payment confirmation');
+        echo "Manual payment confirmation recorded\n";exit;
+    }
+    if($cmd==='issue-licenses'){
+        if(!issueLicenses($argv[2]??''))fail(400,'Order not eligible for license issuance');
+        echo "License records created (or already exist)\n";exit;
+    }
+    if($cmd==='revoke-license'){
+        if(!revokeLicense($argv[2]??''))fail(400,'License not active or not found');
+        echo "License revoked\n";exit;
+    }
+    fail(400,'Commands: test, init, invite EMAIL, invite-admin EMAIL, status ORDER_ID STATE, disable EMAIL, enable EMAIL, confirm-payment ORDER_ID REFERENCE RUBLES, issue-licenses ORDER_ID, revoke-license LICENSE_ID');
 }
 if(($_SERVER['HTTPS']??'')!=='on'&&($_SERVER['HTTPS']??'')!=='1')fail(403,'HTTPS required');
 header('Cache-Control: no-store, private');
@@ -168,5 +229,6 @@ if(!$rows):?><p>Заявок нет.</p><?php endif;foreach($rows as $o):?>
 <?php if(!empty($allowed[$o['status']])):?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="admin_status"><input type="hidden" name="order_id" value="<?=e($o['id'])?>"><label>Новый статус <select name="state"><?php foreach($allowed[$o['status']] as $st):?><option value="<?=e($st)?>"><?=e(orderStateLabel($st))?></option><?php endforeach;?></select></label><button>Изменить статус</button></form><?php endif;?></article><?php endforeach;?>
 <p><?php if($page>1):?><a href="?filter=<?=e(rawurlencode($filter))?>&amp;page=<?=$page-1?>">← Назад</a> · <?php endif;?>Страница <?=$page?><?php if($more):?> · <a href="?filter=<?=e(rawurlencode($filter))?>&amp;page=<?=$page+1?>">Далее →</a><?php endif;?></p></section>
 <section><h2>Клиенты</h2><p>Последние 100 учётных записей. Создание и блокировка выполняются оператором через защищённую командную строку.</p><?php foreach(query('SELECT users.id,email,enabled,EXISTS(SELECT 1 FROM admins WHERE user_id=users.id) AS is_admin FROM users ORDER BY id DESC LIMIT 100')->fetchAll() as $u):?><article><?=e($u['email'])?> · <?=((int)$u['is_admin']===1?'Администратор':'Клиент')?> · <?=((int)$u['enabled']===1?'Активен':'Отключён')?></article><?php endforeach;?></section>
-<section><h2>Журнал действий</h2><?php foreach(query('SELECT actor,action,target,created FROM audit ORDER BY id DESC LIMIT 50')->fetchAll() as $a):?><article><?=e(gmdate('Y-m-d H:i',$a['created']))?> UTC · <?=e($a['actor'])?> · <?=e($a['action'])?> · <?=e($a['target'])?></article><?php endforeach;?></section>
-<?php else:?><section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p></article><?php endforeach;?></section><?php endif;?><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>
+<section><h2>Учёт оплаты и лицензий</h2><p>Подтверждение фактического поступления денег, выпуск и отзыв лицензий выполняются оператором через CLI. Автоматического приёма платежей и выдачи файлов пока нет.</p>
+<?php $ls=query('SELECT licenses.*,orders.status,users.email,users.enabled FROM licenses JOIN orders ON orders.id=licenses.order_id JOIN users ON users.id=orders.user_id ORDER BY issued DESC LIMIT 100')->fetchAll();if(!$ls):?><p>Лицензий пока нет.</p><?php endif;foreach($ls as $l):?><article><?=e($l['email'])?> · BERGER <?=e(str_replace('_',' ',$l['product']))?><p><?=e($l['id'])?> · <?=($l['revoked']!==null||$l['status']==='cancelled'?'Отозвана':((int)$l['enabled']===1?'Активная запись':'Доступ приостановлен'))?></p></article><?php endforeach;?></section><section><h2>Журнал действий</h2><?php foreach(query('SELECT actor,action,target,created FROM audit ORDER BY id DESC LIMIT 50')->fetchAll() as $a):?><article><?=e(gmdate('Y-m-d H:i',$a['created']))?> UTC · <?=e($a['actor'])?> · <?=e($a['action'])?> · <?=e($a['target'])?></article><?php endforeach;?></section>
+<?php else:?><section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p></article><?php endforeach;?></section><section><h2>Мои лицензии</h2><p>Здесь отображаются записи о предоставленном праве доступа. Загрузка платных версий ещё не подключена.</p><?php $licenses=query('SELECT licenses.*,orders.status FROM licenses JOIN orders ON orders.id=licenses.order_id WHERE orders.user_id=? ORDER BY issued DESC LIMIT 100',[$user['id']])->fetchAll();if(!$licenses):?><p>Лицензий пока нет.</p><?php endif;foreach($licenses as $l):?><article><strong>BERGER <?=e(str_replace('_',' ',$l['product']))?></strong><p>Номер записи: <?=e($l['id'])?></p><p><?=e(gmdate('Y-m-d',$l['issued']))?> · <?=($l['revoked']!==null||$l['status']==='cancelled'?'Отозвана':'Активная запись')?></p></article><?php endforeach;?></section><?php endif;?><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>

@@ -49,3 +49,18 @@ jobs:
             if ((int)$db->query("SELECT COUNT(*) FROM audit")->fetchColumn()!==7) exit(1);
             echo "Staging database checks passed\n";
           '
+          if php backend/account.php issue-licenses aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; then
+            echo "Unpaid license issuance was accepted"
+            exit 1
+          fi
+          if php backend/account.php confirm-payment aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa TEST-REF 1; then
+            echo "Wrong payment amount was accepted"
+            exit 1
+          fi
+          php backend/account.php confirm-payment aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa TEST-REF 3990
+          php backend/account.php issue-licenses aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          php backend/account.php issue-licenses aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          license="$(php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM licenses")->fetchColumn()!==1)exit(1); echo $db->query("SELECT id FROM licenses")->fetchColumn();')"
+          php backend/account.php revoke-license "$license"
+          php backend/account.php issue-licenses aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM licenses WHERE revoked IS NOT NULL")->fetchColumn()!==1)exit(1); echo "License lifecycle checks passed\n";'
