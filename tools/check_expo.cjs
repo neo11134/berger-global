@@ -8,6 +8,7 @@ await page.goto('file://'+path.resolve('expo.html'));
 await page.locator('#tourHall').selectOption('3');
 assert.match(await page.locator('#tourHallTitle').textContent(),/04/);
 assert.equal(await page.locator('#tourBooths button').count(),4);
+assert.ok(await page.evaluate(()=>tourFaces.length>500),'3D exhibit geometry missing');
 await page.locator('[data-tour-move=forward]').click();
 assert.ok(await page.evaluate(()=>tour.z>1.6));
 await page.locator('#tourBooths button').nth(2).click();
