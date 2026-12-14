@@ -1,0 +1,46 @@
+name: Import website release
+on:
+  push:
+    branches: [main]
+    paths: ['BERGER_GLOBAL_UPDATE_2.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: website-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and extract public website
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          archive = Path('BERGER_GLOBAL_UPDATE_2.zip')
+          expected = {'index.html','expo.html','robots.txt','sitemap.xml',
+                      'assets/data.js','assets/site.js','assets/style.css','assets/logo.svg',
+                      'assets/favicon.svg','assets/earth.webp','assets/founder.webp'}
+          expected |= {f'assets/sector-{i}.webp' for i in range(16)}
+          expected |= {f'demo/{n}.html' for n in ('DENTAL_PROFIT','DENTAL_CONTROL','AUTO_CONTROL','AUTO_DESIGN','BUSINESS_CONTROL','TENDER','TRADE','BUILD_PRO','OFFICE','EXPO_SYSTEM')}
+          with zipfile.ZipFile(archive) as z:
+              names = z.namelist()
+              assert len(names) == len(expected) and set(names) == expected, 'Unexpected archive contents'
+              assert sum(i.file_size for i in z.infolist()) < 10000000, 'Archive too large'
+              assert z.testzip() is None, 'Invalid archive'
+              for name in sorted(expected):
+                  p = Path(name)
+                  p.parent.mkdir(parents=True, exist_ok=True)
+                  p.write_bytes(z.read(name))
+          print('Imported',len(expected),'public website files')
+          PY
+      - name: Commit website files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html expo.html robots.txt sitemap.xml assets demo
+          git rm -- BERGER_GLOBAL_UPDATE_2.zip
+          git commit -m "Import BERGER GLOBAL 2.0 public website"
+          git push
