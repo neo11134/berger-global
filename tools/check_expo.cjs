@@ -7,6 +7,21 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(url);
+assert.equal(await page.locator('#liveAgenda button').count(),6);
+await page.locator('#liveFilter').selectOption('3');
+assert.equal(await page.locator('#liveAgenda button').count(),1);
+await page.locator('[data-live-mode="2"]').click();
+await page.locator('#liveDate').fill('2027-01-20');
+await page.locator('#liveTime').fill('14:30');
+await page.locator('#liveTopic').fill('TEST MEETING');
+await page.locator('#liveRequestForm button[type=submit]').click();
+assert.equal(await page.locator('#role').inputValue(),'1');
+assert.equal(await page.locator('#sector').inputValue(),'3');
+assert.match(await page.locator('[name=message]').inputValue(),/TEST MEETING/);
+assert.match(await page.locator('[name=message]').inputValue(),/14:30/);
+await page.locator('[name=message]').fill('');
+await page.locator('#liveFilter').selectOption('-1');
+
 assert.equal(await page.locator('#studioHall').inputValue(),'0');
 await page.locator('#studioHall').selectOption('1');
 await page.locator('#studioProduct').selectOption('2');
