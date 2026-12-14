@@ -42,7 +42,9 @@ try{
     CREATE TABLE IF NOT EXISTS releases(product TEXT PRIMARY KEY, version TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, published INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS refunds(order_id TEXT PRIMARY KEY REFERENCES payment_confirmations(order_id), reference TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL, confirmed INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS crm_companies(id TEXT PRIMARY KEY,company TEXT NOT NULL,kind TEXT NOT NULL,market TEXT NOT NULL,industry TEXT NOT NULL,stage TEXT NOT NULL,next_step TEXT NOT NULL,due TEXT NOT NULL,notes TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL);
-    CREATE INDEX IF NOT EXISTS crm_stage_updated ON crm_companies(stage,updated)");
+    CREATE INDEX IF NOT EXISTS crm_stage_updated ON crm_companies(stage,updated);
+    CREATE TABLE IF NOT EXISTS trade_quotes(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES crm_companies(id),title TEXT NOT NULL,currency TEXT NOT NULL,quantity INTEGER NOT NULL,unit_minor INTEGER NOT NULL,shipping_minor INTEGER NOT NULL,other_minor INTEGER NOT NULL,total_minor INTEGER NOT NULL,valid_until TEXT NOT NULL,notes TEXT NOT NULL,created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS trade_contracts(id TEXT PRIMARY KEY,quote_id TEXT NOT NULL REFERENCES trade_quotes(id),reference TEXT NOT NULL UNIQUE,stage TEXT NOT NULL,due TEXT NOT NULL,notes TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL)");
 
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
@@ -236,9 +238,90 @@ function crmFields(array $r): void {
     echo '<label>Деловые заметки<textarea name="notes" rows="3" maxlength="1200">'.e($r['notes']??'').'</textarea></label>';
 }
 
+
+const TRADE_CURRENCIES=['RUB','USD','EUR','CNY'];
+const CONTRACT_STAGES=['draft'=>'Проект','review'=>'Согласование','signed'=>'Подписан вне системы','fulfilled'=>'Исполнен','cancelled'=>'Отменён'];
+function tradeText(array $raw,string $key,int $max,bool $required=false): string {
+    $v=$raw[$key]??'';
+    if(!is_string($v)||strlen($v)>$max||!preg_match('//u',$v)||preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$v))throw new InvalidArgumentException('Invalid text');
+    $v=trim($v);if($required&&$v==='')throw new InvalidArgumentException('Required field');return $v;
+}
+function tradeDate(array $raw,string $key): string {
+    $v=tradeText($raw,$key,10);
+    if($v!==''){$d=DateTimeImmutable::createFromFormat('!Y-m-d',$v);if(!$d||$d->format('Y-m-d')!==$v)throw new InvalidArgumentException('Invalid date');}
+    return $v;
+}
+// Integer minor units; do not use binary floating-point for money.
+function tradeMoney(array $raw,string $key): int {
+    $v=tradeText($raw,$key,16,true);
+    if(!preg_match('/^(0|[1-9][0-9]{0,7})(?:[.,]([0-9]{1,2}))?$/D',$v,$m))throw new InvalidArgumentException('Invalid amount');
+    return (int)$m[1]*100+(int)str_pad($m[2]??'',2,'0');
+}
+function tradeFormat(int $minor): string {return number_format(intdiv($minor,100),0,',',' ').','.str_pad((string)($minor%100),2,'0',STR_PAD_LEFT);}
+function tradeQuote(array $raw,string $actor): string {
+    global $db;
+    $cid=tradeText($raw,'company_id',32,true);
+    $title=tradeText($raw,'title',240,true);
+    $currency=tradeText($raw,'currency',3,true);
+    $qty=filter_var($raw['quantity']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
+    if(!preg_match('/^[a-f0-9]{32}$/D',$cid)||!in_array($currency,TRADE_CURRENCIES,true)||$qty===false||PHP_INT_SIZE<8)throw new InvalidArgumentException('Invalid quote');
+    $unit=tradeMoney($raw,'unit');$shipping=tradeMoney($raw,'shipping');$other=tradeMoney($raw,'other');
+    $total=$qty*$unit+$shipping+$other;
+    if($unit<=0||$total>99999999999999)throw new InvalidArgumentException('Invalid total');
+    $until=tradeDate($raw,'valid_until');$notes=tradeText($raw,'notes',2400);
+    $id=bin2hex(random_bytes(16));$db->beginTransaction();
+    try{
+        if(!query("SELECT 1 FROM crm_companies WHERE id=? AND stage<>'archived'",[$cid])->fetchColumn())throw new InvalidArgumentException('Unknown company');
+        query('INSERT INTO trade_quotes VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',[$id,$cid,$title,$currency,$qty,$unit,$shipping,$other,$total,$until,$notes,time()]);
+        audit($actor,'trade:quote-create',$id);$db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function tradeContract(array $raw,string $actor): string {
+    global $db;
+    $qid=tradeText($raw,'quote_id',32,true);$id=tradeText($raw,'contract_id',32);
+    $ref=tradeText($raw,'reference',160,true);$stage=tradeText($raw,'stage',32,true);
+    $due=tradeDate($raw,'due');$notes=tradeText($raw,'notes',2400);
+    if(!preg_match('/^[a-f0-9]{32}$/D',$qid)||($id!==''&&!preg_match('/^[a-f0-9]{32}$/D',$id))||!isset(CONTRACT_STAGES[$stage]))throw new InvalidArgumentException('Invalid contract');
+    $db->beginTransaction();
+    try{
+        if(!query('SELECT 1 FROM trade_quotes WHERE id=?',[$qid])->fetchColumn())throw new InvalidArgumentException('Unknown quote');
+        if(query('SELECT 1 FROM trade_contracts WHERE reference=? AND id<>?',[$ref,$id])->fetchColumn())throw new InvalidArgumentException('Duplicate contract reference');
+        if($id===''){
+            if($stage!=='draft')throw new InvalidArgumentException('Start with draft');
+            $id=bin2hex(random_bytes(16));query('INSERT INTO trade_contracts(id,quote_id,reference,stage,due,notes,updated) VALUES(?,?,?,?,?,?,?)',[$id,$qid,$ref,$stage,$due,$notes,time()]);
+            audit($actor,'trade:contract-create',$id);
+        }else{
+            $version=filter_var($raw['version']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $prior=query('SELECT stage FROM trade_contracts WHERE id=? AND quote_id=? AND version=?',[$id,$qid,$version])->fetch();
+            $allowed=['draft'=>['draft','review','cancelled'],'review'=>['review','draft','signed','cancelled'],'signed'=>['signed','fulfilled','cancelled'],'fulfilled'=>['fulfilled'],'cancelled'=>['cancelled']];
+            if($version===false||!$prior||!in_array($stage,$allowed[$prior['stage']]??[],true))throw new InvalidArgumentException('Invalid or stale transition');
+            $n=query('UPDATE trade_contracts SET reference=?,stage=?,due=?,notes=?,updated=?,version=version+1 WHERE id=? AND quote_id=? AND version=?',[$ref,$stage,$due,$notes,time(),$id,$qid,$version])->rowCount();
+            if($n!==1)throw new InvalidArgumentException('Stale record');
+            audit($actor,'trade:contract-update',$id);
+        }
+        $db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+
 function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
     $cmd=$argv[1]??'';
+    if($cmd==='trade-test'){
+        if(getenv('BERGER_TRADE_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM trade_quotes')->fetchColumn()!==0)fail(400,'Disposable trade database required');
+        $cid=crmSave(['company'=>'Synthetic trade company','kind'=>'buyer','stage'=>'new'],'test');
+        $q=['company_id'=>$cid,'title'=>'Test equipment','currency'=>'CNY','quantity'=>'3','unit'=>'12.35','shipping'=>'2.10','other'=>'0.25','valid_until'=>'2027-01-15'];
+        $id=tradeQuote($q,'test');
+        if((int)query('SELECT total_minor FROM trade_quotes WHERE id=?',[$id])->fetchColumn()!==3940)exit(1);
+        $q['unit']='1e6';try{tradeQuote($q,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $r=['quote_id'=>$id,'reference'=>'TEST-001','stage'=>'draft'];
+        $k=tradeContract($r,'test');try{tradeContract($r,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $r['contract_id']=$k;$r['version']=1;$r['stage']='signed';
+        try{tradeContract($r,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $r['stage']='review';tradeContract($r,'test');$r['version']=2;$r['stage']='signed';tradeContract($r,'test');
+        try{tradeContract($r,'test');exit(1);}catch(InvalidArgumentException $x){}
+        if(query('SELECT stage FROM trade_contracts WHERE id=?',[$k])->fetchColumn()!=='signed'||(int)query('SELECT COUNT(*) FROM trade_quotes')->fetchColumn()!==1)exit(1);
+        echo "Trade money, quote, contract transitions and conflict checks passed\n";exit;
+    }
     if($cmd==='crm-test'){
         if(getenv('BERGER_CRM_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM crm_companies')->fetchColumn()!==0)fail(400,'Disposable CRM database required');
         $raw=['company'=>'Synthetic company','kind'=>'supplier','market'=>'Test market','industry'=>'Robotics','stage'=>'new','next_step'=>'Request catalogue','due'=>'2027-01-15','notes'=>'Test only'];
@@ -364,6 +447,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $error='Неверный email или пароль.';
     }elseif($action==='logout'&&$user){
         $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
+    }elseif(in_array($action,['trade_quote','trade_contract'],true)&&$user&&(int)$user['is_admin']===1){
+        try{if($action==='trade_quote')tradeQuote($_POST,'admin:'.$user['id']);else tradeContract($_POST,'admin:'.$user['id']);}catch(InvalidArgumentException $x){fail(400,'Invalid or stale trade record. Reload and verify fields.');}
+        header('Location: /account.php#trade',true,303);exit;
     }elseif($action==='crm_save'&&$user&&(int)$user['is_admin']===1){
         try{crmSave($_POST,'admin:'.$user['id']);}catch(InvalidArgumentException $x){fail(400,'Invalid or stale CRM record. Reload and verify fields.');}
         header('Location: /account.php#crm',true,303);exit;
@@ -398,6 +484,19 @@ $cr=query('SELECT * FROM crm_companies '.($cf===''?'':'WHERE stage=? ')."ORDER B
 if(!$cr):?><p>Компаний в этой выборке пока нет.</p><?php endif;foreach($cr as $r):?>
 <article><strong><?=e($r['company'])?></strong><p><?=e(CRM_KINDS[$r['kind']]??'')?> · <?=e(CRM_STAGES[$r['stage']]??'')?> · <?=e($r['market'])?></p><p><?=e($r['next_step'])?> <?=e($r['due'])?></p><details><summary>Карточка и редактирование</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="crm_save"><input type="hidden" name="crm_id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><?php crmFields($r);?><button>Сохранить изменения</button></form></details></article>
 <?php endforeach;?><p><?php if($cp>1):?><a href="?crm_stage=<?=e(rawurlencode($cf))?>&amp;crm_page=<?=$cp-1?>#crm">← Назад</a> · <?php endif;?>Страница <?=$cp?><?php if($cmore):?> · <a href="?crm_stage=<?=e(rawurlencode($cf))?>&amp;crm_page=<?=$cp+1?>#crm">Далее →</a><?php endif;?></p></section>
+<section id="trade"><h2>BERGER TRADE — коммерческие расчёты</h2><p>Предварительный расчёт одной товарной позиции: количество × цена + доставка + дополнительные расходы. Все суммы в одной выбранной валюте. НДС, пошлины и конвертация не рассчитываются автоматически; учтите их отдельно при необходимости. Это не счёт, оферта или подтверждение оплаты.</p>
+<?php $companies=query("SELECT id,company FROM crm_companies WHERE stage<>'archived' ORDER BY company,id LIMIT 500")->fetchAll();?>
+<?php if($companies):?><details><summary>Создать коммерческий расчёт</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="trade_quote"><label>Компания из CRM<select name="company_id"><?php foreach($companies as $c):?><option value="<?=e($c['id'])?>"><?=e($c['company'])?></option><?php endforeach;?></select></label><label>Продукция / предложение<input name="title" maxlength="120" required></label><label>Валюта<select name="currency"><?php foreach(TRADE_CURRENCIES as $cur):?><option><?=e($cur)?></option><?php endforeach;?></select></label><label>Количество (ед.)<input type="number" min="1" max="100000" name="quantity" value="1" required></label><?php foreach(['unit'=>'Цена за единицу','shipping'=>'Доставка','other'=>'Прочие расходы'] as $key=>$label):?><label><?=e($label)?><input name="<?=e($key)?>" inputmode="decimal" maxlength="16" value="0" required></label><?php endforeach;?><label>Действительно до<input name="valid_until" type="date"></label><label>Условия и деловые примечания<textarea name="notes" maxlength="1200"></textarea></label><button>Рассчитать и сохранить</button></form></details><?php else:?><p>Сначала добавьте компанию в CRM.</p><?php endif;?>
+<?php $qp=filter_var($_GET['quote_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$quotes=query('SELECT trade_quotes.*,crm_companies.company FROM trade_quotes JOIN crm_companies ON crm_companies.id=trade_quotes.company_id ORDER BY created DESC,trade_quotes.id DESC LIMIT 26 OFFSET '.(($qp-1)*25))->fetchAll();$qm=count($quotes)>25;$quotes=array_slice($quotes,0,25);
+foreach($quotes as $q):?><article><strong><?=e($q['company'])?> — <?=e($q['title'])?></strong><p>Расчёт № <?=e($q['id'])?></p><p><?=e((string)$q['quantity'])?> × <?=tradeFormat((int)$q['unit_minor'])?> + доставка <?=tradeFormat((int)$q['shipping_minor'])?> + расходы <?=tradeFormat((int)$q['other_minor'])?> <?=e($q['currency'])?></p><h3><?=tradeFormat((int)$q['total_minor'])?> <?=e($q['currency'])?></h3><p>Действительно до: <?=e($q['valid_until']?:'не указано')?></p><p><?=e($q['notes'])?></p><small>Зафиксированный предварительный расчёт; при изменении условий создайте новый.</small>
+<details><summary>Создать карточку договора по расчёту</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="trade_contract"><input type="hidden" name="quote_id" value="<?=e($q['id'])?>"><input type="hidden" name="stage" value="draft"><label>Внутренний номер договора<input name="reference" maxlength="80" required></label><label>Контрольная дата<input type="date" name="due"></label><label>Деловые примечания<textarea name="notes" maxlength="1200"></textarea></label><button>Создать карточку</button></form></details></article><?php endforeach;?>
+<?php if(!$quotes):?><p>Расчётов пока нет.</p><?php endif;?><p><?php if($qp>1):?><a href="?quote_page=<?=$qp-1?>#trade">← Назад</a> · <?php endif;?>Страница <?=$qp?><?php if($qm):?> · <a href="?quote_page=<?=$qp+1?>#trade">Далее →</a><?php endif;?></p></section>
+<section id="contracts"><h2>Реестр договоров</h2><p>Внутренний контроль согласования, исполнения и сроков. Карточка не является текстом договора; статус подписания отмечается вручную после фактического подписания вне системы. Электронная подпись и отправка документов не подключены.</p>
+<?php $dp=filter_var($_GET['contract_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$contracts=query('SELECT trade_contracts.*,trade_quotes.title,trade_quotes.currency,trade_quotes.total_minor,crm_companies.company FROM trade_contracts JOIN trade_quotes ON trade_quotes.id=trade_contracts.quote_id JOIN crm_companies ON crm_companies.id=trade_quotes.company_id ORDER BY trade_contracts.updated DESC,trade_contracts.id DESC LIMIT 26 OFFSET '.(($dp-1)*25))->fetchAll();$dm=count($contracts)>25;$contracts=array_slice($contracts,0,25);
+foreach($contracts as $d):?><article><strong><?=e($d['reference'])?> · <?=e($d['company'])?></strong><p><?=e($d['title'])?> — предварительно <?=tradeFormat((int)$d['total_minor'])?> <?=e($d['currency'])?></p><p><?=e(CONTRACT_STAGES[$d['stage']])?> · <?=e($d['due']?:'без контрольной даты')?></p><details><summary>Редактировать карточку</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="trade_contract"><input type="hidden" name="contract_id" value="<?=e($d['id'])?>"><input type="hidden" name="quote_id" value="<?=e($d['quote_id'])?>"><input type="hidden" name="version" value="<?=(int)$d['version']?>"><label>Номер<input name="reference" value="<?=e($d['reference'])?>" maxlength="80" required></label><label>Статус<select name="stage"><?php foreach(CONTRACT_STAGES as $k=>$label):?><option value="<?=e($k)?>" <?=$d['stage']===$k?'selected':''?>><?=e($label)?></option><?php endforeach;?></select></label><label>Контрольная дата<input type="date" name="due" value="<?=e($d['due'])?>"></label><label>Деловые примечания<textarea name="notes" maxlength="1200"><?=e($d['notes'])?></textarea></label><button>Сохранить</button></form></details></article><?php endforeach;?>
+<?php if(!$contracts):?><p>Карточек договоров пока нет.</p><?php endif;?><p><?php if($dp>1):?><a href="?contract_page=<?=$dp-1?>#contracts">← Назад</a> · <?php endif;?>Страница <?=$dp?><?php if($dm):?> · <a href="?contract_page=<?=$dp+1?>#contracts">Далее →</a><?php endif;?></p></section>
 <section><h2>Панель администратора</h2><p>Заявки на приобретение. Суммы не являются поступившей оплатой.</p>
 <?php $stats=query('SELECT status,COUNT(*) AS n FROM orders GROUP BY status')->fetchAll();foreach($stats as $stat):?><p><?=e(orderStateLabel($stat['status']))?>: <?=(int)$stat['n']?></p><?php endforeach;?>
 </section><section><h2>Заявки клиентов</h2>
