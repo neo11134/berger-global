@@ -87,3 +87,4 @@ jobs:
           fi
           php backend/account.php payment-summary | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p=={"currency":"RUB","confirmed_payments":3990,"confirmed_full_refunds":3990,"net_confirmed":0}'
           php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM refunds")->fetchColumn()!==1)exit(1); echo "Refund reconciliation checks passed\n";'
+          BERGER_CRM_TEST=1 php backend/account.php crm-test

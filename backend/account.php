@@ -40,7 +40,9 @@ try{
     CREATE TABLE IF NOT EXISTS licenses(id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), product TEXT NOT NULL, issued INTEGER NOT NULL, revoked INTEGER, UNIQUE(order_id,product));
     CREATE INDEX IF NOT EXISTS licenses_order ON licenses(order_id);
     CREATE TABLE IF NOT EXISTS releases(product TEXT PRIMARY KEY, version TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, published INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS refunds(order_id TEXT PRIMARY KEY REFERENCES payment_confirmations(order_id), reference TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL, confirmed INTEGER NOT NULL)");
+    CREATE TABLE IF NOT EXISTS refunds(order_id TEXT PRIMARY KEY REFERENCES payment_confirmations(order_id), reference TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL, confirmed INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS crm_companies(id TEXT PRIMARY KEY,company TEXT NOT NULL,kind TEXT NOT NULL,market TEXT NOT NULL,industry TEXT NOT NULL,stage TEXT NOT NULL,next_step TEXT NOT NULL,due TEXT NOT NULL,notes TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS crm_stage_updated ON crm_companies(stage,updated)");
 
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
@@ -184,9 +186,74 @@ function sendRelease(int $uid,string $product): never {
     header('Content-Length: '.(int)$r['bytes']);
     fpassthru($fp);fclose($fp);exit;
 }
+
+const CRM_KINDS=['buyer'=>'Покупатель','supplier'=>'Производитель / поставщик','partner'=>'Партнёр'];
+const CRM_STAGES=['new'=>'Новый контакт','contacted'=>'Связались','negotiating'=>'Переговоры','proposal'=>'Предложение','agreed'=>'Согласовано','closed'=>'Завершено','archived'=>'Архив'];
+function crmInput(array $raw): array {
+    $out=[];
+    foreach(['company'=>240,'kind'=>32,'market'=>200,'industry'=>200,'stage'=>32,'next_step'=>600,'due'=>10,'notes'=>2400] as $key=>$limit){
+        $value=$raw[$key]??'';
+        if(!is_string($value)||strlen($value)>$limit||!preg_match('//u',$value)||preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$value))throw new InvalidArgumentException('Invalid field');
+        $out[$key]=trim($value);
+    }
+    if($out['company']===''||!isset(CRM_KINDS[$out['kind']],CRM_STAGES[$out['stage']]))throw new InvalidArgumentException('Invalid company or stage');
+    if($out['due']!==''){
+        $d=DateTimeImmutable::createFromFormat('!Y-m-d',$out['due']);
+        if(!$d||$d->format('Y-m-d')!==$out['due'])throw new InvalidArgumentException('Invalid date');
+    }
+    return $out;
+}
+function crmSave(array $raw,string $actor): string {
+    global $db;
+    $v=crmInput($raw);$id=$raw['crm_id']??'';
+    if(!is_string($id)||($id!==''&&!preg_match('/^[a-f0-9]{32}$/D',$id)))throw new InvalidArgumentException('Invalid ID');
+    $values=array_values($v);$db->beginTransaction();
+    try{
+        if($id===''){
+            $id=bin2hex(random_bytes(16));
+            query('INSERT INTO crm_companies(id,company,kind,market,industry,stage,next_step,due,notes,updated) VALUES(?,?,?,?,?,?,?,?,?,?)',[$id,...$values,time()]);
+            audit($actor,'crm:create',$id);
+        }else{
+            $version=filter_var($raw['version']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if($version===false)throw new InvalidArgumentException('Invalid version');
+            $n=query('UPDATE crm_companies SET company=?,kind=?,market=?,industry=?,stage=?,next_step=?,due=?,notes=?,updated=?,version=version+1 WHERE id=? AND version=?',[...$values,time(),$id,$version])->rowCount();
+            if($n!==1)throw new InvalidArgumentException('Record changed or not found');
+            audit($actor,'crm:update',$id);
+        }
+        $db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function crmFields(array $r): void {
+    foreach(['company'=>'Компания','market'=>'Страна / рынок','industry'=>'Отрасль','next_step'=>'Следующее действие'] as $key=>$label){
+        echo '<label>'.e($label).'<input name="'.e($key).'" value="'.e($r[$key]??'').'" '.($key==='company'?'required ':'').'maxlength="'.(['company'=>120,'market'=>100,'industry'=>100,'next_step'=>300][$key]).'"></label>';
+    }
+    foreach(['kind'=>CRM_KINDS,'stage'=>CRM_STAGES] as $key=>$choices){
+        echo '<label>'.($key==='kind'?'Тип':'Этап').'<select name="'.e($key).'">';
+        foreach($choices as $k=>$label)echo '<option value="'.e($k).'" '.(($r[$key]??'')===$k?'selected':'').'>'.e($label).'</option>';
+        echo '</select></label>';
+    }
+    echo '<label>Дата следующего действия<input type="date" name="due" value="'.e($r['due']??'').'"></label>';
+    echo '<label>Деловые заметки<textarea name="notes" rows="3" maxlength="1200">'.e($r['notes']??'').'</textarea></label>';
+}
+
 function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
     $cmd=$argv[1]??'';
+    if($cmd==='crm-test'){
+        if(getenv('BERGER_CRM_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM crm_companies')->fetchColumn()!==0)fail(400,'Disposable CRM database required');
+        $raw=['company'=>'Synthetic company','kind'=>'supplier','market'=>'Test market','industry'=>'Robotics','stage'=>'new','next_step'=>'Request catalogue','due'=>'2027-01-15','notes'=>'Test only'];
+        $id=crmSave($raw,'test');
+        $row=query('SELECT * FROM crm_companies WHERE id=?',[$id])->fetch();
+        if(!$row||$row['stage']!=='new'||(int)$row['version']!==1)exit(1);
+        $raw['crm_id']=$id;$raw['version']=1;$raw['stage']='negotiating';
+        crmSave($raw,'test');
+        try{crmSave($raw,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $raw['version']=2;$raw['due']='2027-02-31';
+        try{crmSave($raw,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $row=query('SELECT * FROM crm_companies WHERE id=?',[$id])->fetch();
+        if($row['stage']!=='negotiating'||(int)$row['version']!==2||(int)query("SELECT COUNT(*) FROM audit WHERE actor='test' AND target=?",[$id])->fetchColumn()!==2)exit(1);
+        echo "CRM creation, update, conflict and validation checks passed\n";exit;
+    }
     if($cmd==='init'){echo "Database initialized\n";exit;}
     if($cmd==='invite'||$cmd==='invite-admin'){
         $email=strtolower(trim($argv[2]??''));
@@ -297,6 +364,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $error='Неверный email или пароль.';
     }elseif($action==='logout'&&$user){
         $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
+    }elseif($action==='crm_save'&&$user&&(int)$user['is_admin']===1){
+        try{crmSave($_POST,'admin:'.$user['id']);}catch(InvalidArgumentException $x){fail(400,'Invalid or stale CRM record. Reload and verify fields.');}
+        header('Location: /account.php#crm',true,303);exit;
     }elseif($action==='admin_status'&&$user&&(int)$user['is_admin']===1){
         $id=$_POST['order_id']??null;$state=$_POST['state']??null;
         if(!is_string($id)||!is_string($state)||!changeOrder($id,$state,'admin:'.$user['id']))fail(400,'Invalid order transition');
@@ -314,9 +384,20 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }else fail(400,'Unknown action');
 }elseif($_SERVER['REQUEST_METHOD']!=='GET')fail(405,'Method not allowed');
 $csrf=e($_SESSION['csrf']);
-?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>BERGER — кабинет клиента</title><style>body{margin:0;background:#eff4f8;color:#102a43;font:16px/1.5 system-ui}header{background:#102a43;color:#fff;padding:22px}main{max-width:900px;margin:auto;padding:20px}section{background:white;border:1px solid #d5e0e9;padding:24px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #aab9c8}button{background:#226b9b;color:white;border:0;padding:12px 20px;font:inherit;cursor:pointer}small{color:#52697d}a{color:inherit}article{border-top:1px solid #d5e0e9;padding:12px 0;overflow-wrap:anywhere}</style></head><body><header><a href="/">BERGER GLOBAL</a><h1>Кабинет клиента</h1></header><main>
+?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>BERGER — кабинет клиента</title><style>body{margin:0;background:#eff4f8;color:#102a43;font:16px/1.5 system-ui}header{background:#102a43;color:#fff;padding:22px}main{max-width:900px;margin:auto;padding:20px}section{background:white;border:1px solid #d5e0e9;padding:24px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #aab9c8}textarea,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #aab9c8;font:inherit}details{margin:12px 0}summary{cursor:pointer;font-weight:600}button{background:#226b9b;color:white;border:0;padding:12px 20px;font:inherit;cursor:pointer}small{color:#52697d}a{color:inherit}article{border-top:1px solid #d5e0e9;padding:12px 0;overflow-wrap:anywhere}</style></head><body><header><a href="/">BERGER GLOBAL</a><h1>Кабинет клиента</h1></header><main>
 <?php if(!$user):?><section><h2>Вход по приглашению</h2><p>Доступ предоставляется командой BERGER. Самостоятельная регистрация пока закрыта.</p><?php if($error):?><p role="alert"><?=e($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="login"><label>Email<input type="email" name="email" required maxlength="254" autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><button>Войти</button></form></section>
 <?php else:?><section><p><?=e($user['email'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form></section><?php if((int)$user['is_admin']===1):?>
+<section id="crm"><h2>BERGER CRM — международные партнёры</h2><p>Внутренний реестр компаний и переговоров. Не вводите персональные контакты, пароли, медицинские или платёжные данные. Суммы договоров и поступлений здесь не рассчитываются.</p>
+<?php $crmStats=query("SELECT stage,COUNT(*) AS n FROM crm_companies GROUP BY stage")->fetchAll();foreach($crmStats as $s):?><p><?=e(CRM_STAGES[$s['stage']]??'Неизвестно')?>: <?=(int)$s['n']?></p><?php endforeach;?>
+<?php $today=gmdate('Y-m-d');$dueCount=(int)query("SELECT COUNT(*) FROM crm_companies WHERE due<>'' AND due<=? AND stage NOT IN ('closed','archived')",[$today])->fetchColumn();?><p><strong>Действия на сегодня и просроченные (UTC): <?=$dueCount?></strong></p>
+<details><summary>Добавить компанию</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="crm_save"><?php crmFields([]);?><button>Сохранить компанию</button></form></details>
+<form method="get" action="/account.php#crm"><label>Этап <select name="crm_stage"><option value="">Все</option><?php foreach(CRM_STAGES as $k=>$label):?><option value="<?=e($k)?>" <?=($_GET['crm_stage']??'')===$k?'selected':''?>><?=e($label)?></option><?php endforeach;?></select></label><button>Показать</button></form>
+<?php $cf=$_GET['crm_stage']??'';if(!is_string($cf)||($cf!==''&&!isset(CRM_STAGES[$cf])))fail(400,'Invalid CRM filter');
+$cp=filter_var($_GET['crm_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$cr=query('SELECT * FROM crm_companies '.($cf===''?'':'WHERE stage=? ')."ORDER BY CASE WHEN due='' THEN 1 ELSE 0 END,due ASC,updated DESC,id LIMIT 26 OFFSET ".(($cp-1)*25),$cf===''?[]:[$cf])->fetchAll();$cmore=count($cr)>25;$cr=array_slice($cr,0,25);
+if(!$cr):?><p>Компаний в этой выборке пока нет.</p><?php endif;foreach($cr as $r):?>
+<article><strong><?=e($r['company'])?></strong><p><?=e(CRM_KINDS[$r['kind']]??'')?> · <?=e(CRM_STAGES[$r['stage']]??'')?> · <?=e($r['market'])?></p><p><?=e($r['next_step'])?> <?=e($r['due'])?></p><details><summary>Карточка и редактирование</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="crm_save"><input type="hidden" name="crm_id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><?php crmFields($r);?><button>Сохранить изменения</button></form></details></article>
+<?php endforeach;?><p><?php if($cp>1):?><a href="?crm_stage=<?=e(rawurlencode($cf))?>&amp;crm_page=<?=$cp-1?>#crm">← Назад</a> · <?php endif;?>Страница <?=$cp?><?php if($cmore):?> · <a href="?crm_stage=<?=e(rawurlencode($cf))?>&amp;crm_page=<?=$cp+1?>#crm">Далее →</a><?php endif;?></p></section>
 <section><h2>Панель администратора</h2><p>Заявки на приобретение. Суммы не являются поступившей оплатой.</p>
 <?php $stats=query('SELECT status,COUNT(*) AS n FROM orders GROUP BY status')->fetchAll();foreach($stats as $stat):?><p><?=e(orderStateLabel($stat['status']))?>: <?=(int)$stat['n']?></p><?php endforeach;?>
 </section><section><h2>Заявки клиентов</h2>
