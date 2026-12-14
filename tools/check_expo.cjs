@@ -7,6 +7,30 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(url);
+assert.equal(await page.locator('#marketCards article').count(),24);
+await page.locator('#marketHall').selectOption('0');
+assert.equal(await page.locator('#marketCards article').count(),4);
+await page.locator('#marketSearch').fill('AGV');
+assert.equal(await page.locator('#marketCards article').count(),1);
+await page.locator('#marketCards [data-market-action=favorite]').click();
+await page.locator('#marketSearch').fill('');
+await page.locator('#marketCards [data-market-action=compare]').nth(0).click();
+await page.locator('#marketCards [data-market-action=compare]').nth(1).click();
+assert.equal(await page.locator('#marketCompare thead th').count(),3);
+await page.locator('#marketOnly').check();
+assert.equal(await page.locator('#marketCards article').count(),1);
+await page.locator('#marketQuantity').fill('20');
+await page.locator('#marketCountry').fill('China');
+await page.locator('#marketRequest').click();
+assert.equal(await page.locator('#role').inputValue(),'1');
+assert.match(await page.locator('[name=message]').inputValue(),/AGV/);
+assert.match(await page.locator('[name=message]').inputValue(),/China/);
+await page.locator('[name=message]').fill('');
+await page.locator('#marketClear').click();
+await page.locator('#marketCompareClear').click();
+await page.locator('#marketOnly').uncheck();
+await page.locator('#marketHall').selectOption('-1');
+
 assert.equal(await page.locator('#liveAgenda button').count(),6);
 await page.locator('#liveFilter').selectOption('3');
 assert.equal(await page.locator('#liveAgenda button').count(),1);
