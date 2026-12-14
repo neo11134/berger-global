@@ -1,0 +1,23 @@
+name: Check hosting readiness probe
+on:
+  push:
+    branches: [main]
+    paths: ['tools/check_host.py', '.github/workflows/check-host-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m py_compile tools/check_host.py
+          php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -m 700 "$tmp/state" "$tmp/site"
+          python3 tools/check_host.py --root "$tmp/site" --state "$tmp/state" --php "$(command -v php)" > "$tmp/report.json"
+          python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["any_cli_ready"] and not p["production_ready"] and not p["web_php_verified"]' "$tmp/report.json"
+          test -z "$(ls -A "$tmp/state")"
+          if python3 tools/check_host.py --root "$tmp/site" --state "$tmp/site"; then exit 1; fi
