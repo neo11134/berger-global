@@ -7,6 +7,23 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(url);
+await page.locator('#guideQuery').fill('AGV для склада');
+await page.locator('#guideForm button[type=submit]').click();
+assert.ok(await page.locator('#guideResults article').count()>0);
+assert.match(await page.locator('#guideResults article').first().textContent(),/AGV/);
+await page.locator('#guideDraft').click();
+assert.equal(await page.locator('#sector').inputValue(),'0');
+assert.match(await page.locator('[name=message]').inputValue(),/AGV/);
+await page.locator('#guideQuery').fill('zzzxqnotfound');
+await page.locator('#guideForm button[type=submit]').click();
+assert.equal(await page.locator('#guideResults article').count(),0);
+assert.equal(await page.locator('#guideDraft').isDisabled(),true);
+await page.locator('#guideQuick button').nth(3).click();
+assert.ok(await page.locator('#guideResults article').count()>0);
+await page.locator('#guideDraft').click();
+assert.equal(await page.locator('#sector').inputValue(),'3');
+await page.locator('[name=message]').fill('');
+
 assert.equal(await page.locator('#marketCards article').count(),24);
 await page.locator('#marketHall').selectOption('0');
 assert.equal(await page.locator('#marketCards article').count(),4);
