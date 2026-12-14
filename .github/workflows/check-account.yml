@@ -89,3 +89,4 @@ jobs:
           php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM refunds")->fetchColumn()!==1)exit(1); echo "Refund reconciliation checks passed\n";'
           BERGER_CRM_TEST=1 php backend/account.php crm-test
           BERGER_TRADE_TEST=1 php backend/account.php trade-test
+          BERGER_EXPO_TEST=1 php backend/account.php expo-test

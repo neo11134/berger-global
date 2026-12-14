@@ -44,7 +44,12 @@ try{
     CREATE TABLE IF NOT EXISTS crm_companies(id TEXT PRIMARY KEY,company TEXT NOT NULL,kind TEXT NOT NULL,market TEXT NOT NULL,industry TEXT NOT NULL,stage TEXT NOT NULL,next_step TEXT NOT NULL,due TEXT NOT NULL,notes TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS crm_stage_updated ON crm_companies(stage,updated);
     CREATE TABLE IF NOT EXISTS trade_quotes(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES crm_companies(id),title TEXT NOT NULL,currency TEXT NOT NULL,quantity INTEGER NOT NULL,unit_minor INTEGER NOT NULL,shipping_minor INTEGER NOT NULL,other_minor INTEGER NOT NULL,total_minor INTEGER NOT NULL,valid_until TEXT NOT NULL,notes TEXT NOT NULL,created INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS trade_contracts(id TEXT PRIMARY KEY,quote_id TEXT NOT NULL REFERENCES trade_quotes(id),reference TEXT NOT NULL UNIQUE,stage TEXT NOT NULL,due TEXT NOT NULL,notes TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL)");
+    CREATE TABLE IF NOT EXISTS trade_contracts(id TEXT PRIMARY KEY,quote_id TEXT NOT NULL REFERENCES trade_quotes(id),reference TEXT NOT NULL UNIQUE,stage TEXT NOT NULL,due TEXT NOT NULL,notes TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS expo_profiles(user_id INTEGER PRIMARY KEY REFERENCES users(id),company TEXT NOT NULL DEFAULT '',hall INTEGER NOT NULL DEFAULT 0,description TEXT NOT NULL DEFAULT '',theme TEXT NOT NULL DEFAULT 'navy',stage TEXT NOT NULL DEFAULT 'draft',version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS expo_products(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),title TEXT NOT NULL,description TEXT NOT NULL,created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS expo_materials(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),name TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,data BLOB NOT NULL,created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS expo_inquiries(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),subject TEXT NOT NULL,body TEXT NOT NULL,stage TEXT NOT NULL DEFAULT 'new',created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS expo_inquiries_user ON expo_inquiries(user_id,created)");
 
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
@@ -303,9 +308,121 @@ function tradeContract(array $raw,string $actor): string {
     }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
 }
 
+
+const EXPO_HALLS=['Робототехника','Автомобильная отрасль','Мебель и интерьер','Медицина и стоматология','Строительство','Технологии'];
+const EXPO_THEMES=['navy'=>'Тёмно-синий','white'=>'Светлый','gold'=>'Песочно-золотой'];
+const EXPO_STAGES=['draft'=>'Черновик','review'=>'На рассмотрении','changes'=>'На доработке','approved'=>'Одобрен для дальнейшей подготовки'];
+function expoProfile(int $uid): array {
+    $r=query('SELECT * FROM expo_profiles WHERE user_id=?',[$uid])->fetch();
+    if(!$r)throw new InvalidArgumentException('Exhibitor access required');
+    return $r;
+}
+function expoGrant(int $uid): void {
+    if(!query('SELECT 1 FROM users WHERE id=? AND enabled=1 AND NOT EXISTS(SELECT 1 FROM admins WHERE user_id=users.id)',[$uid])->fetchColumn())throw new InvalidArgumentException('Eligible customer required');
+    query('INSERT INTO expo_profiles(user_id,updated) VALUES(?,?) ON CONFLICT(user_id) DO NOTHING',[$uid,time()]);
+}
+function expoEdit(int $uid,array $raw): void {
+    global $db;
+    $name=tradeText($raw,'company',240,true);$description=tradeText($raw,'description',3000,true);$theme=tradeText($raw,'theme',10,true);
+    $hall=filter_var($raw['hall']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>5]]);
+    $version=filter_var($raw['version']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if(!isset(EXPO_THEMES[$theme])||$hall===false||$version===false)throw new InvalidArgumentException('Invalid profile');
+    $db->beginTransaction();try{
+      $n=query("UPDATE expo_profiles SET company=?,description=?,theme=?,hall=?,stage='draft',version=version+1,updated=? WHERE user_id=? AND version=?",[$name,$description,$theme,$hall,time(),$uid,$version])->rowCount();
+      if($n!==1)throw new InvalidArgumentException('Invalid or stale exhibitor');
+      audit('exhibitor:'.$uid,'expo:profile-edit',(string)$uid);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoChangeStage(int $uid,string $stage,string $actor,int $version,bool $admin): void {
+    global $db;
+    $db->beginTransaction();try{
+      $r=expoProfile($uid);$old=$r['stage'];
+      $allowed=$admin?['review'=>['approved','changes']]:['draft'=>['review'],'changes'=>['review']];
+      if(!in_array($stage,$allowed[$old]??[],true)||(int)$r['version']!==$version||$r['company']===''||$r['description']==='')throw new InvalidArgumentException('Invalid transition');
+      if(query('UPDATE expo_profiles SET stage=?,version=version+1,updated=? WHERE user_id=? AND version=?',[$stage,time(),$uid,$version])->rowCount()!==1)throw new InvalidArgumentException('Stale profile');
+      audit($actor,'expo:'.$old.'->'.$stage,(string)$uid);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoReset(int $uid): void {query("UPDATE expo_profiles SET stage='draft',version=version+1,updated=? WHERE user_id=?",[time(),$uid]);}
+function expoProduct(int $uid,array $raw): string {
+    global $db;
+    $title=tradeText($raw,'title',240,true);$desc=tradeText($raw,'description',2400,true);$id=bin2hex(random_bytes(16));
+    $db->beginTransaction();try{
+      expoProfile($uid);
+      if((int)query('SELECT COUNT(*) FROM expo_products WHERE user_id=?',[$uid])->fetchColumn()>=20)throw new InvalidArgumentException('Product limit');
+      query('INSERT INTO expo_products VALUES(?,?,?,?,?)',[$id,$uid,$title,$desc,time()]);expoReset($uid);audit('exhibitor:'.$uid,'expo:product-add',$id);$db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoMaterial(int $uid,string $name,string $bytes): string {
+    global $db;
+    $size=strlen($bytes);
+    if($size<12||$size>4194304||strlen($name)>160||!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*\.(pdf|jpg|jpeg|png)$/Di',$name))throw new InvalidArgumentException('Invalid file');
+    $ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));$mime=(new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+    if($ext==='pdf'){if($mime!=='application/pdf'||!str_starts_with($bytes,'%PDF-'))throw new InvalidArgumentException('Invalid PDF');}
+    else{$info=@getimagesizefromstring($bytes);$expect=$ext==='png'?'image/png':'image/jpeg';if(!$info||$mime!==$expect||($info['mime']??'')!==$expect||$info[0]>6000||$info[1]>6000||$info[0]*$info[1]>20000000)throw new InvalidArgumentException('Invalid image');}
+    $id=bin2hex(random_bytes(16));$db->beginTransaction();try{
+      expoProfile($uid);$quota=query('SELECT COUNT(*) AS n,COALESCE(SUM(bytes),0) AS size FROM expo_materials WHERE user_id=?',[$uid])->fetch();
+      if((int)$quota['n']>=8||(int)$quota['size']+$size>12582912)throw new InvalidArgumentException('Material quota');
+      $s=$db->prepare('INSERT INTO expo_materials VALUES(?,?,?,?,?,?,?)');
+      $s->bindValue(1,$id);$s->bindValue(2,$uid,PDO::PARAM_INT);$s->bindValue(3,$name);$s->bindValue(4,$mime);$s->bindValue(5,$size,PDO::PARAM_INT);$s->bindValue(6,$bytes,PDO::PARAM_LOB);$s->bindValue(7,time(),PDO::PARAM_INT);$s->execute();
+      expoReset($uid);audit('exhibitor:'.$uid,'expo:material-add',$id);$db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoRemove(int $uid,string $id,string $type): void {
+    global $db;
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id)||!in_array($type,['product','material'],true))throw new InvalidArgumentException('Invalid record');
+    $table=$type==='product'?'expo_products':'expo_materials';
+    $db->beginTransaction();try{
+      expoProfile($uid);if(query("DELETE FROM $table WHERE id=? AND user_id=?",[$id,$uid])->rowCount()!==1)throw new InvalidArgumentException('Record not found');
+      expoReset($uid);audit('exhibitor:'.$uid,'expo:'.$type.'-remove',$id);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoReadMaterial(int $uid,string $id,bool $admin): array {
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id))throw new InvalidArgumentException('Invalid material');
+    $r=query('SELECT name,bytes,data FROM expo_materials WHERE id=?'.($admin?'':' AND user_id=?'),$admin?[$id]:[$id,$uid])->fetch();
+    if(!$r||!is_string($r['data'])||strlen($r['data'])!==(int)$r['bytes'])throw new InvalidArgumentException('Material unavailable');
+    return $r;
+}
+function expoInquiry(int $uid,array $raw,string $actor): string {
+    $subject=tradeText($raw,'subject',240,true);$body=tradeText($raw,'body',2400,true);expoProfile($uid);
+    if((int)query('SELECT COUNT(*) FROM expo_inquiries WHERE user_id=?',[$uid])->fetchColumn()>=500)throw new InvalidArgumentException('Inquiry limit');
+    $id=bin2hex(random_bytes(16));query("INSERT INTO expo_inquiries VALUES(?,?,?,?,'new',?)",[$id,$uid,$subject,$body,time()]);audit($actor,'expo:inquiry-add',$id);return $id;
+}
+function expoInquiryDone(int $uid,string $id): void {
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id)||query("UPDATE expo_inquiries SET stage='reviewed' WHERE id=? AND user_id=? AND stage='new'",[$id,$uid])->rowCount()!==1)throw new InvalidArgumentException('Unknown inquiry');
+    audit('exhibitor:'.$uid,'expo:inquiry-reviewed',$id);
+}
+function expoHidden(string $csrf,string $action): void {echo '<input type="hidden" name="csrf" value="'.e($csrf).'"><input type="hidden" name="action" value="'.e($action).'">';}
+
 function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
     $cmd=$argv[1]??'';
+    if($cmd==='invite-exhibitor'){
+        $email=strtolower(trim($argv[2]??''));$uid=query('SELECT id FROM users WHERE email=?',[$email])->fetchColumn();
+        if(!$uid)fail(400,'Existing customer required');
+        try{expoGrant((int)$uid);}catch(InvalidArgumentException $x){fail(400,'Eligible customer required');}
+        audit('cli','expo:grant',(string)$uid);echo "Exhibitor access granted\n";exit;
+    }
+    if($cmd==='expo-test'){
+        if(getenv('BERGER_EXPO_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM expo_profiles')->fetchColumn()!==0)fail(400,'Disposable EXPO database required');
+        $uid=(int)query('SELECT id FROM users WHERE email=?',['customer@example.invalid'])->fetchColumn();
+        $aid=(int)query('SELECT id FROM users WHERE email=?',['admin@example.invalid'])->fetchColumn();
+        expoGrant($uid);
+        try{expoGrant($aid);exit(1);}catch(InvalidArgumentException $x){}
+        expoEdit($uid,['company'=>'Synthetic exhibitor','description'=>'Example','theme'=>'navy','hall'=>'1','version'=>'1']);
+        $id=expoProduct($uid,['title'=>'Test product','description'=>'Example only']);
+        try{expoRemove($aid,$id,'product');exit(1);}catch(InvalidArgumentException $x){}
+        $pdf="%PDF-1.4\n% synthetic fixture\n%%EOF\n";
+        $mid=expoMaterial($uid,'catalog.pdf',$pdf);
+        try{expoReadMaterial($uid+999,$mid,false);exit(1);}catch(InvalidArgumentException $x){}
+        if(expoReadMaterial($uid,$mid,false)['data']!==$pdf)exit(1);
+        $r=expoProfile($uid);expoChangeStage($uid,'review','test',(int)$r['version'],false);
+        $r=expoProfile($uid);expoChangeStage($uid,'approved','test',(int)$r['version'],true);
+        expoRemove($uid,$mid,'material');if(expoProfile($uid)['stage']!=='draft')exit(1);
+        $qid=expoInquiry($uid,['subject'=>'Synthetic enquiry','body'=>'No real contact'],'test');expoInquiryDone($uid,$qid);
+        if(query('SELECT stage FROM expo_inquiries WHERE id=?',[$qid])->fetchColumn()!=='reviewed')exit(1);
+        echo "EXPO exhibitor access, private materials, review and inquiry checks passed\n";exit;
+    }
     if($cmd==='trade-test'){
         if(getenv('BERGER_TRADE_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM trade_quotes')->fetchColumn()!==0)fail(400,'Disposable trade database required');
         $cid=crmSave(['company'=>'Synthetic trade company','kind'=>'buyer','stage'=>'new'],'test');
@@ -447,6 +564,36 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $error='Неверный email или пароль.';
     }elseif($action==='logout'&&$user){
         $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
+    }elseif($user&&is_string($action)&&str_starts_with($action,'expo_')){
+        $uid=(int)$user['id'];$admin=(int)$user['is_admin']===1;
+        try{
+          if($action==='expo_download'){
+            if(!$admin)expoProfile($uid);
+            $r=expoReadMaterial($uid,tradeText($_POST,'id',32,true),$admin);
+            header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="'.$r['name'].'"');header('Content-Length: '.(int)$r['bytes']);echo $r['data'];exit;
+          }
+          if($admin){
+            $target=filter_var($_POST['target']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if($target===false)throw new InvalidArgumentException('Invalid target');
+            if($action==='expo_grant'){expoGrant($target);audit('admin:'.$uid,'expo:grant',(string)$target);}
+            elseif($action==='expo_review')expoChangeStage($target,tradeText($_POST,'stage',20,true),'admin:'.$uid,(int)($_POST['version']??0),true);
+            elseif($action==='expo_inquiry')expoInquiry($target,$_POST,'admin:'.$uid);
+            else throw new InvalidArgumentException('Unknown action');
+          }else{
+            expoProfile($uid);
+            if($action==='expo_edit')expoEdit($uid,$_POST);
+            elseif($action==='expo_submit')expoChangeStage($uid,'review','exhibitor:'.$uid,(int)($_POST['version']??0),false);
+            elseif($action==='expo_product')expoProduct($uid,$_POST);
+            elseif($action==='expo_upload'){
+              $f=$_FILES['material']??null;
+              if(!is_array($f)||($f['error']??null)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||!is_string($f['name']??null)||($f['size']??0)>4194304)throw new InvalidArgumentException('Upload failed or exceeds limit');
+              $bytes=file_get_contents($f['tmp_name'],false,null,0,4194305);if($bytes===false)throw new InvalidArgumentException('Upload failed');expoMaterial($uid,$f['name'],$bytes);
+            }elseif($action==='expo_remove')expoRemove($uid,tradeText($_POST,'id',32,true),tradeText($_POST,'type',16,true));
+            elseif($action==='expo_inquiry_done')expoInquiryDone($uid,tradeText($_POST,'id',32,true));
+            else throw new InvalidArgumentException('Unknown action');
+          }
+        }catch(InvalidArgumentException $x){fail(400,'Invalid, stale or unauthorized EXPO request. Check fields and file limits.');}
+        header('Location: /account.php#expo',true,303);exit;
     }elseif(in_array($action,['trade_quote','trade_contract'],true)&&$user&&(int)$user['is_admin']===1){
         try{if($action==='trade_quote')tradeQuote($_POST,'admin:'.$user['id']);else tradeContract($_POST,'admin:'.$user['id']);}catch(InvalidArgumentException $x){fail(400,'Invalid or stale trade record. Reload and verify fields.');}
         header('Location: /account.php#trade',true,303);exit;
@@ -473,6 +620,15 @@ $csrf=e($_SESSION['csrf']);
 ?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>BERGER — кабинет клиента</title><style>body{margin:0;background:#eff4f8;color:#102a43;font:16px/1.5 system-ui}header{background:#102a43;color:#fff;padding:22px}main{max-width:900px;margin:auto;padding:20px}section{background:white;border:1px solid #d5e0e9;padding:24px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #aab9c8}textarea,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #aab9c8;font:inherit}details{margin:12px 0}summary{cursor:pointer;font-weight:600}button{background:#226b9b;color:white;border:0;padding:12px 20px;font:inherit;cursor:pointer}small{color:#52697d}a{color:inherit}article{border-top:1px solid #d5e0e9;padding:12px 0;overflow-wrap:anywhere}</style></head><body><header><a href="/">BERGER GLOBAL</a><h1>Кабинет клиента</h1></header><main>
 <?php if(!$user):?><section><h2>Вход по приглашению</h2><p>Доступ предоставляется командой BERGER. Самостоятельная регистрация пока закрыта.</p><?php if($error):?><p role="alert"><?=e($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="login"><label>Email<input type="email" name="email" required maxlength="254" autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><button>Войти</button></form></section>
 <?php else:?><section><p><?=e($user['email'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form></section><?php if((int)$user['is_admin']===1):?>
+<section id="expo"><h2>BERGER EXPO — управление экспонентами</h2><p>Доступ предоставляется существующим клиентам вручную. Одобрение не публикует стенд автоматически. Материалы не проверены на вредоносный код; не открывайте непроверенные файлы.</p>
+<?php $eligible=query('SELECT users.id,email FROM users WHERE enabled=1 AND NOT EXISTS(SELECT 1 FROM admins WHERE user_id=users.id) AND NOT EXISTS(SELECT 1 FROM expo_profiles WHERE user_id=users.id) ORDER BY users.id DESC LIMIT 100')->fetchAll();if($eligible):?><form method="post"><?php expoHidden($csrf,'expo_grant');?><label>Предоставить доступ<select name="target"><?php foreach($eligible as $r):?><option value="<?=(int)$r['id']?>"><?=e($r['email'])?></option><?php endforeach;?></select></label><button>Открыть кабинет экспонента</button></form><?php endif;?>
+<?php $xp=filter_var($_GET['expo_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$expos=query('SELECT expo_profiles.*,users.email FROM expo_profiles JOIN users ON users.id=expo_profiles.user_id ORDER BY updated DESC,user_id LIMIT 26 OFFSET '.(($xp-1)*25))->fetchAll();$xm=count($expos)>25;$expos=array_slice($expos,0,25);
+foreach($expos as $r):?><article><strong><?=e($r['company']?:'Новый экспонент')?> · <?=e($r['email'])?></strong><p><?=e(EXPO_HALLS[$r['hall']])?> · <?=e(EXPO_STAGES[$r['stage']])?></p><details><summary>Стенд и материалы</summary><p><?=e($r['description'])?></p><?php foreach(query('SELECT title,description FROM expo_products WHERE user_id=? ORDER BY created',[$r['user_id']])->fetchAll() as $pr):?><p><strong><?=e($pr['title'])?></strong> — <?=e($pr['description'])?></p><?php endforeach;?>
+<?php foreach(query('SELECT id,name,bytes FROM expo_materials WHERE user_id=?',[$r['user_id']])->fetchAll() as $m):?><form method="post"><?php expoHidden($csrf,'expo_download');?><input type="hidden" name="id" value="<?=e($m['id'])?>"><button>Скачать <?=e($m['name'])?> (<?=(int)ceil($m['bytes']/1024)?> КБ)</button></form><?php endforeach;?>
+<?php if($r['stage']==='review'):?><form method="post"><?php expoHidden($csrf,'expo_review');?><input type="hidden" name="target" value="<?=(int)$r['user_id']?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><select name="stage"><option value="approved">Одобрить для подготовки</option><option value="changes">Вернуть на доработку</option></select><button>Сохранить решение</button></form><?php endif;?></details>
+<details><summary>Передать входящий запрос вручную</summary><form method="post"><?php expoHidden($csrf,'expo_inquiry');?><input type="hidden" name="target" value="<?=(int)$r['user_id']?>"><label>Тема<input name="subject" required maxlength="120"></label><label>Деловое описание<textarea name="body" required maxlength="1200"></textarea></label><button>Добавить запрос в кабинет</button></form></details></article><?php endforeach;?>
+<?php if(!$expos):?><p>Экспоненты ещё не подключены.</p><?php endif;?><p><?php if($xp>1):?><a href="?expo_page=<?=$xp-1?>#expo">← Назад</a> · <?php endif;?>Страница <?=$xp?><?php if($xm):?> · <a href="?expo_page=<?=$xp+1?>#expo">Далее →</a><?php endif;?></p></section>
 <section id="crm"><h2>BERGER CRM — международные партнёры</h2><p>Внутренний реестр компаний и переговоров. Не вводите персональные контакты, пароли, медицинские или платёжные данные. Суммы договоров и поступлений здесь не рассчитываются.</p>
 <?php $crmStats=query("SELECT stage,COUNT(*) AS n FROM crm_companies GROUP BY stage")->fetchAll();foreach($crmStats as $s):?><p><?=e(CRM_STAGES[$s['stage']]??'Неизвестно')?>: <?=(int)$s['n']?></p><?php endforeach;?>
 <?php $today=gmdate('Y-m-d');$dueCount=(int)query("SELECT COUNT(*) FROM crm_companies WHERE due<>'' AND due<=? AND stage NOT IN ('closed','archived')",[$today])->fetchColumn();?><p><strong>Действия на сегодня и просроченные (UTC): <?=$dueCount?></strong></p>
@@ -514,4 +670,16 @@ if(!$rows):?><p>Заявок нет.</p><?php endif;foreach($rows as $o):?>
 <section><h2>Клиенты</h2><p>Последние 100 учётных записей. Создание и блокировка выполняются оператором через защищённую командную строку.</p><?php foreach(query('SELECT users.id,email,enabled,EXISTS(SELECT 1 FROM admins WHERE user_id=users.id) AS is_admin FROM users ORDER BY id DESC LIMIT 100')->fetchAll() as $u):?><article><?=e($u['email'])?> · <?=((int)$u['is_admin']===1?'Администратор':'Клиент')?> · <?=((int)$u['enabled']===1?'Активен':'Отключён')?></article><?php endforeach;?></section>
 <section><h2>Учёт платежей</h2><?php $paid=(int)query('SELECT COALESCE(SUM(amount),0) FROM payment_confirmations')->fetchColumn();$returned=(int)query('SELECT COALESCE(SUM(amount),0) FROM refunds')->fetchColumn();?><p>Подтверждённые поступления: <?=number_format($paid,0,',',' ')?> ₽</p><p>Подтверждённые полные возвраты: <?=number_format($returned,0,',',' ')?> ₽</p><p>Разница поступлений и возвратов: <?=number_format($paid-$returned,0,',',' ')?> ₽</p><p>Это внутренний учёт ручной сверки, не банковская выписка и не бухгалтерский отчёт.</p><?php $payments=query('SELECT orders.id,users.email,payment_confirmations.amount,payment_confirmations.confirmed FROM payment_confirmations JOIN orders ON orders.id=payment_confirmations.order_id JOIN users ON users.id=orders.user_id ORDER BY payment_confirmations.confirmed DESC LIMIT 100')->fetchAll();foreach($payments as $p):?><article><?=e($p['email'])?> · <?=e($p['id'])?> · <?=number_format($p['amount'],0,',',' ')?> ₽<p><?=e(paymentLabel($p['id']))?></p></article><?php endforeach;?></section><section><h2>Учёт оплаты и лицензий</h2><p>Подтверждение оплаты, выпуск и отзыв лицензий, регистрация коммерческих архивов выполняются оператором через CLI. Автоматического приёма платежей нет.</p>
 <?php $ls=query('SELECT licenses.*,orders.status,users.email,users.enabled FROM licenses JOIN orders ON orders.id=licenses.order_id JOIN users ON users.id=orders.user_id ORDER BY issued DESC LIMIT 100')->fetchAll();if(!$ls):?><p>Лицензий пока нет.</p><?php endif;foreach($ls as $l):?><article><?=e($l['email'])?> · BERGER <?=e(str_replace('_',' ',$l['product']))?><p><?=e($l['id'])?> · <?=($l['revoked']!==null||$l['status']==='cancelled'?'Отозвана':((int)$l['enabled']===1?'Активная запись':'Доступ приостановлен'))?></p></article><?php endforeach;?></section><section><h2>Журнал действий</h2><?php foreach(query('SELECT actor,action,target,created FROM audit ORDER BY id DESC LIMIT 50')->fetchAll() as $a):?><article><?=e(gmdate('Y-m-d H:i',$a['created']))?> UTC · <?=e($a['actor'])?> · <?=e($a['action'])?> · <?=e($a['target'])?></article><?php endforeach;?></section>
-<?php else:?><section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p><p><?=e(paymentLabel($o['id']))?></p><details><summary>Сведения для запроса счёта</summary><p>Номер заявки: <?=e($o['id'])?></p><p>Продавец: уточняется оператором BERGER. Сумма предварительная до согласования договора. Это не счёт, не чек и не платёжная инструкция.</p><p>Для получения счёта обратитесь через контакты на главной странице.</p></details></article><?php endforeach;?></section><section><h2>Мои лицензии</h2><p>Загрузка появляется только для действующей лицензии после подтверждения оплаты и регистрации коммерческой версии оператором.</p><?php $licenses=query('SELECT licenses.*,orders.status FROM licenses JOIN orders ON orders.id=licenses.order_id WHERE orders.user_id=? ORDER BY issued DESC LIMIT 100',[$user['id']])->fetchAll();if(!$licenses):?><p>Лицензий пока нет.</p><?php endif;foreach($licenses as $l):?><article><strong>BERGER <?=e(str_replace('_',' ',$l['product']))?></strong><p>Номер записи: <?=e($l['id'])?></p><p><?=e(gmdate('Y-m-d',$l['issued']))?> · <?=($l['revoked']!==null||$l['status']==='cancelled'?'Отозвана':'Активная запись')?></p><?php $release=entitledRelease((int)$user['id'],$l['product']);if($l['revoked']===null&&$l['status']!=='cancelled'&&$release):?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="download"><input type="hidden" name="product" value="<?=e($l['product'])?>"><button>Скачать версию <?=e($release['version'])?> (ZIP)</button></form><?php else:?><small>Загрузка для этой записи недоступна.</small><?php endif;?></article><?php endforeach;?></section><?php endif;?><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>
+<?php else:?><?php $ex=query('SELECT * FROM expo_profiles WHERE user_id=?',[$user['id']])->fetch();if($ex):?>
+<section id="expo"><h2>BERGER EXPO — кабинет экспонента</h2><p>Статус: <?=e(EXPO_STAGES[$ex['stage']])?>. Черновики и материалы закрыты; автоматической публикации нет. Не загружайте персональные или конфиденциальные данные.</p>
+<form method="post"><?php expoHidden($csrf,'expo_edit');?><input type="hidden" name="version" value="<?=(int)$ex['version']?>"><label>Название компании<input name="company" required maxlength="120" value="<?=e($ex['company'])?>"></label><label>Павильон<select name="hall"><?php foreach(EXPO_HALLS as $i=>$h):?><option value="<?=$i?>" <?=(int)$ex['hall']===$i?'selected':''?>><?=e($h)?></option><?php endforeach;?></select></label><label>Стиль стенда<select name="theme"><?php foreach(EXPO_THEMES as $k=>$label):?><option value="<?=e($k)?>" <?=$ex['theme']===$k?'selected':''?>><?=e($label)?></option><?php endforeach;?></select></label><label>Описание компании<textarea name="description" required maxlength="1500"><?=e($ex['description'])?></textarea></label><button>Сохранить стенд</button></form>
+<?php $bg=['navy'=>'#102a43','white'=>'#e7edf3','gold'=>'#d5bb94'][$ex['theme']]??'#102a43';$fg=$ex['theme']==='navy'?'#fff':'#102a43';?>
+<div style="margin-top:20px;padding:24px;background:<?=$bg?>;color:<?=$fg?>;border:1px solid #aab9c8"><small style="color:inherit">BERGER EXPO / PRIVATE PREVIEW</small><h2><?=e($ex['company']?:'Ваш стенд')?></h2><p><?=e($ex['description'])?></p></div>
+<h3>Карточки продукции</h3><form method="post"><?php expoHidden($csrf,'expo_product');?><label>Название<input name="title" required maxlength="120"></label><label>Описание<textarea name="description" required maxlength="1200"></textarea></label><button>Добавить товар</button></form>
+<?php foreach(query('SELECT id,title,description FROM expo_products WHERE user_id=? ORDER BY created DESC',[$user['id']])->fetchAll() as $r):?><article><strong><?=e($r['title'])?></strong><p><?=e($r['description'])?></p><form method="post"><?php expoHidden($csrf,'expo_remove');?><input type="hidden" name="type" value="product"><input type="hidden" name="id" value="<?=e($r['id'])?>"><button>Удалить карточку</button></form></article><?php endforeach;?>
+<h3>Фотографии и каталоги</h3><p>PDF, JPEG, PNG. Имена файлов латиницей, до 4 МБ каждый; максимум 8 файлов и 12 МБ суммарно. Файлы доступны только для скачивания владельцу и администратору. Проверка формата не заменяет антивирус.</p>
+<form method="post" enctype="multipart/form-data"><?php expoHidden($csrf,'expo_upload');?><label>Материал<input type="file" name="material" accept=".pdf,.jpg,.jpeg,.png" required></label><button>Загрузить в закрытое хранилище</button></form>
+<?php foreach(query('SELECT id,name,bytes FROM expo_materials WHERE user_id=? ORDER BY created DESC',[$user['id']])->fetchAll() as $m):?><article><?=e($m['name'])?> · <?=(int)ceil($m['bytes']/1024)?> КБ<form method="post"><?php expoHidden($csrf,'expo_download');?><input type="hidden" name="id" value="<?=e($m['id'])?>"><button>Скачать</button></form><form method="post"><?php expoHidden($csrf,'expo_remove');?><input type="hidden" name="type" value="material"><input type="hidden" name="id" value="<?=e($m['id'])?>"><button>Удалить</button></form></article><?php endforeach;?>
+<?php if(in_array($ex['stage'],['draft','changes'],true)&&$ex['company']!==''&&$ex['description']!==''):?><form method="post"><?php expoHidden($csrf,'expo_submit');?><input type="hidden" name="version" value="<?=(int)$ex['version']?>"><button>Передать на проверку</button></form><?php endif;?>
+<h3>Входящие запросы</h3><p>Запросы вручную передаются администратором. Автоматического приёма сообщений и ответов нет.</p><?php foreach(query('SELECT id,subject,body,stage FROM expo_inquiries WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll() as $r):?><article><strong><?=e($r['subject'])?></strong><p><?=e($r['body'])?></p><?php if($r['stage']==='new'):?><form method="post"><?php expoHidden($csrf,'expo_inquiry_done');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><button>Отметить просмотренным</button></form><?php else:?><small>Просмотрен</small><?php endif;?></article><?php endforeach;?></section><?php endif;?>
+<section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p><p><?=e(paymentLabel($o['id']))?></p><details><summary>Сведения для запроса счёта</summary><p>Номер заявки: <?=e($o['id'])?></p><p>Продавец: уточняется оператором BERGER. Сумма предварительная до согласования договора. Это не счёт, не чек и не платёжная инструкция.</p><p>Для получения счёта обратитесь через контакты на главной странице.</p></details></article><?php endforeach;?></section><section><h2>Мои лицензии</h2><p>Загрузка появляется только для действующей лицензии после подтверждения оплаты и регистрации коммерческой версии оператором.</p><?php $licenses=query('SELECT licenses.*,orders.status FROM licenses JOIN orders ON orders.id=licenses.order_id WHERE orders.user_id=? ORDER BY issued DESC LIMIT 100',[$user['id']])->fetchAll();if(!$licenses):?><p>Лицензий пока нет.</p><?php endif;foreach($licenses as $l):?><article><strong>BERGER <?=e(str_replace('_',' ',$l['product']))?></strong><p>Номер записи: <?=e($l['id'])?></p><p><?=e(gmdate('Y-m-d',$l['issued']))?> · <?=($l['revoked']!==null||$l['status']==='cancelled'?'Отозвана':'Активная запись')?></p><?php $release=entitledRelease((int)$user['id'],$l['product']);if($l['revoked']===null&&$l['status']!=='cancelled'&&$release):?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="download"><input type="hidden" name="product" value="<?=e($l['product'])?>"><button>Скачать версию <?=e($release['version'])?> (ZIP)</button></form><?php else:?><small>Загрузка для этой записи недоступна.</small><?php endif;?></article><?php endforeach;?></section><?php endif;?><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>
