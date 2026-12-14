@@ -49,7 +49,15 @@ try{
     CREATE TABLE IF NOT EXISTS expo_products(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),title TEXT NOT NULL,description TEXT NOT NULL,created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS expo_materials(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),name TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,data BLOB NOT NULL,created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS expo_inquiries(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),subject TEXT NOT NULL,body TEXT NOT NULL,stage TEXT NOT NULL DEFAULT 'new',created INTEGER NOT NULL);
-    CREATE INDEX IF NOT EXISTS expo_inquiries_user ON expo_inquiries(user_id,created)");
+    CREATE INDEX IF NOT EXISTS expo_inquiries_user ON expo_inquiries(user_id,created);
+    CREATE TABLE IF NOT EXISTS expo_control_plans(code TEXT PRIMARY KEY, monthly_minor INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,version INTEGER NOT NULL DEFAULT 1);
+    INSERT OR IGNORE INTO expo_control_plans(code,monthly_minor) VALUES ('STANDARD',1500000),('PREMIUM',3500000),('EXCLUSIVE',10000000);
+    CREATE TABLE IF NOT EXISTS expo_control_places(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES expo_profiles(user_id),hall INTEGER NOT NULL,slot INTEGER NOT NULL,plan TEXT NOT NULL REFERENCES expo_control_plans(code),rate_minor INTEGER NOT NULL,agreed_minor INTEGER NOT NULL,start_day TEXT NOT NULL,end_day TEXT NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS expo_control_slot ON expo_control_places(hall,slot) WHERE state IN ('reserved','confirmed');
+    CREATE UNIQUE INDEX IF NOT EXISTS expo_control_owner ON expo_control_places(user_id) WHERE state IN ('reserved','confirmed');
+    CREATE TABLE IF NOT EXISTS expo_control_cash(id TEXT PRIMARY KEY,place_id TEXT NOT NULL REFERENCES expo_control_places(id),kind TEXT NOT NULL,amount_minor INTEGER NOT NULL,reference TEXT NOT NULL UNIQUE,day TEXT NOT NULL,created INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS expo_control_cash_place ON expo_control_cash(place_id);
+    CREATE TABLE IF NOT EXISTS expo_control_events(id TEXT PRIMARY KEY,title TEXT NOT NULL,hall INTEGER NOT NULL,day TEXT NOT NULL,clock TEXT NOT NULL,duration INTEGER NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL)");
 
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
@@ -394,6 +402,89 @@ function expoInquiryDone(int $uid,string $id): void {
 }
 function expoHidden(string $csrf,string $action): void {echo '<input type="hidden" name="csrf" value="'.e($csrf).'"><input type="hidden" name="action" value="'.e($action).'">';}
 
+
+const EXPO_CONTROL_PLANS=['STANDARD','PREMIUM','EXCLUSIVE'];
+const EXPO_PLACE_STATES=['reserved'=>'Резерв','confirmed'=>'Подтверждено оператором','finished'=>'Завершено','cancelled'=>'Отменено'];
+const EXPO_EVENT_STATES=['draft'=>'Черновик','scheduled'=>'Подтверждено оператором','completed'=>'Проведено','cancelled'=>'Отменено'];
+function expoControlInt(array $raw,string $k,int $min,int $max): int {
+    $v=filter_var($raw[$k]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>$min,'max_range'=>$max]]);
+    if($v===false||$v===null)throw new InvalidArgumentException('Invalid integer');return $v;
+}
+function expoControlId(array $raw): string {
+    $id=tradeText($raw,'id',32,true);
+    if(!preg_match('/^[a-f0-9]{32}$/D',$id))throw new InvalidArgumentException('Invalid ID');return $id;
+}
+function expoControlPlan(array $raw,string $actor): void {
+    global $db;
+    $code=tradeText($raw,'code',16,true);$amount=tradeMoney($raw,'rate');$enabled=expoControlInt($raw,'enabled',0,1);$version=expoControlInt($raw,'version',1,2147483647);
+    if(!in_array($code,EXPO_CONTROL_PLANS,true)||$amount<=0)throw new InvalidArgumentException('Invalid plan');
+    $db->beginTransaction();try{
+      if(query('UPDATE expo_control_plans SET monthly_minor=?,enabled=?,version=version+1 WHERE code=? AND version=?',[$amount,$enabled,$code,$version])->rowCount()!==1)throw new InvalidArgumentException('Stale plan');
+      audit($actor,'expo-control:plan',$code);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoControlPlace(array $raw,string $actor): string {
+    global $db;
+    $uid=expoControlInt($raw,'target',1,2147483647);$slot=expoControlInt($raw,'slot',1,4);$plan=tradeText($raw,'plan',16,true);
+    $start=tradeDate($raw,'start');$end=tradeDate($raw,'end');$agreed=tradeMoney($raw,'agreed');
+    if($start===''||$end===''||$end<$start||!in_array($plan,EXPO_CONTROL_PLANS,true)||$agreed<=0)throw new InvalidArgumentException('Invalid placement');
+    $id=bin2hex(random_bytes(16));$db->beginTransaction();try{
+      $r=expoProfile($uid);$rate=query('SELECT monthly_minor FROM expo_control_plans WHERE code=? AND enabled=1',[$plan])->fetchColumn();
+      if($r['stage']!=='approved'||$rate===false||!query('SELECT 1 FROM users WHERE id=? AND enabled=1',[$uid])->fetchColumn())throw new InvalidArgumentException('Approved active exhibitor and enabled plan required');
+      if(query("SELECT 1 FROM expo_control_places WHERE state IN ('reserved','confirmed') AND (user_id=? OR (hall=? AND slot=?))",[$uid,$r['hall'],$slot])->fetchColumn())throw new InvalidArgumentException('Slot or exhibitor already reserved');
+      query("INSERT INTO expo_control_places VALUES(?,?,?,?,?,?,?,?,?,'reserved',1,?)",[$id,$uid,(int)$r['hall'],$slot,$plan,(int)$rate,$agreed,$start,$end,time()]);
+      audit($actor,'expo-control:reserve',$id);$db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();if($x instanceof PDOException&&$x->getCode()==='23000')throw new InvalidArgumentException('Placement conflict');throw $x;}
+}
+function expoControlState(array $raw,string $actor,bool $event=false): void {
+    global $db;
+    $id=expoControlId($raw);$version=expoControlInt($raw,'version',1,2147483647);$state=tradeText($raw,'state',20,true);
+    $table=$event?'expo_control_events':'expo_control_places';
+    $allowed=$event?['draft'=>['scheduled','cancelled'],'scheduled'=>['completed','cancelled']]:['reserved'=>['confirmed','cancelled'],'confirmed'=>['finished','cancelled']];
+    $db->beginTransaction();try{
+      $r=query("SELECT * FROM $table WHERE id=?",[$id])->fetch();
+      if(!$r||(int)$r['version']!==$version||!in_array($state,$allowed[$r['state']]??[],true))throw new InvalidArgumentException('Invalid transition');
+      if(!$event&&$state==='confirmed'){
+        $profile=expoProfile((int)$r['user_id']);
+        if($profile['stage']!=='approved'||(int)$profile['hall']!==(int)$r['hall']||!query('SELECT 1 FROM users WHERE id=? AND enabled=1',[$r['user_id']])->fetchColumn())throw new InvalidArgumentException('Review current exhibitor first');
+      }
+      if(query("UPDATE $table SET state=?,version=version+1 WHERE id=? AND version=?",[$state,$id,$version])->rowCount()!==1)throw new InvalidArgumentException('Stale record');
+      audit($actor,'expo-control:'.($event?'event':'place').':'.$state,$id);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoControlCash(array $raw,string $actor): string {
+    global $db;
+    $place=tradeText($raw,'place',32,true);$kind=tradeText($raw,'kind',10,true);$amount=tradeMoney($raw,'amount');$ref=tradeText($raw,'reference',120,true);$day=tradeDate($raw,'day');
+    if(!preg_match('/^[a-f0-9]{32}$/D',$place)||!in_array($kind,['receipt','refund'],true)||$amount<=0||$day===''||$day>gmdate('Y-m-d'))throw new InvalidArgumentException('Invalid cash record');
+    $id=bin2hex(random_bytes(16));$db->beginTransaction();try{
+      $r=query('SELECT * FROM expo_control_places WHERE id=?',[$place])->fetch();
+      if(!$r||query('SELECT 1 FROM expo_control_cash WHERE reference=?',[$ref])->fetchColumn())throw new InvalidArgumentException('Unknown placement or duplicate reference');
+      $net=(int)query("SELECT COALESCE(SUM(CASE WHEN kind='receipt' THEN amount_minor ELSE -amount_minor END),0) FROM expo_control_cash WHERE place_id=?",[$place])->fetchColumn();
+      if($kind==='receipt'&&(!in_array($r['state'],['confirmed','finished'],true)||$net+$amount>(int)$r['agreed_minor']))throw new InvalidArgumentException('Receipt exceeds agreement or placement not confirmed');
+      if($kind==='refund'&&$amount>$net)throw new InvalidArgumentException('Refund exceeds net recorded receipts');
+      query('INSERT INTO expo_control_cash VALUES(?,?,?,?,?,?,?)',[$id,$place,$kind,$amount,$ref,$day,time()]);
+      audit($actor,'expo-control:'.$kind,$id);$db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();if($x instanceof PDOException&&$x->getCode()==='23000')throw new InvalidArgumentException('Duplicate cash reference');throw $x;}
+}
+function expoControlEvent(array $raw,string $actor): string {
+    global $db;
+    $title=tradeText($raw,'title',240,true);$hall=expoControlInt($raw,'hall',0,5);$day=tradeDate($raw,'day');$clock=tradeText($raw,'clock',5,true);$duration=expoControlInt($raw,'duration',5,480);
+    if($day===''||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$clock))throw new InvalidArgumentException('Invalid event date or time');
+    $id=bin2hex(random_bytes(16));$db->beginTransaction();try{query("INSERT INTO expo_control_events VALUES(?,?,?,?,?,?,'draft',1,?)",[$id,$title,$hall,$day,$clock,$duration,time()]);audit($actor,'expo-control:event-create',$id);$db->commit();return $id;}
+    catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function expoControlDispatch(string $action,array $raw,string $actor): void {
+    switch($action){
+      case 'control_plan':expoControlPlan($raw,$actor);break;
+      case 'control_place':expoControlPlace($raw,$actor);break;
+      case 'control_place_state':expoControlState($raw,$actor);break;
+      case 'control_cash':expoControlCash($raw,$actor);break;
+      case 'control_event':expoControlEvent($raw,$actor);break;
+      case 'control_event_state':expoControlState($raw,$actor,true);break;
+      default:throw new InvalidArgumentException('Unknown action');
+    }
+}
+
 function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
     $cmd=$argv[1]??'';
@@ -402,6 +493,28 @@ if(PHP_SAPI==='cli'){
         if(!$uid)fail(400,'Existing customer required');
         try{expoGrant((int)$uid);}catch(InvalidArgumentException $x){fail(400,'Eligible customer required');}
         audit('cli','expo:grant',(string)$uid);echo "Exhibitor access granted\n";exit;
+    }
+    if($cmd==='expo-control-test'){
+        if(getenv('BERGER_EXPO_CONTROL_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM expo_control_places')->fetchColumn()!==0)fail(400,'Disposable EXPO database required');
+        $uid=(int)query('SELECT id FROM users WHERE email=?',['customer@example.invalid'])->fetchColumn();
+        $r=expoProfile($uid);expoChangeStage($uid,'review','test',(int)$r['version'],false);
+        $r=expoProfile($uid);expoChangeStage($uid,'approved','test',(int)$r['version'],true);
+        $raw=['target'=>(string)$uid,'slot'=>'1','plan'=>'STANDARD','start'=>'2027-01-01','end'=>'2027-01-31','agreed'=>'15000'];
+        $id=expoControlPlace($raw,'test');
+        try{expoControlPlace($raw,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $cash=['place'=>$id,'kind'=>'receipt','amount'=>'10000','reference'=>'TEST-CASH','day'=>gmdate('Y-m-d')];
+        try{expoControlCash($cash,'test');exit(1);}catch(InvalidArgumentException $x){}
+        expoControlState(['id'=>$id,'state'=>'confirmed','version'=>'1'],'test');
+        try{expoControlState(['id'=>$id,'state'=>'finished','version'=>'1'],'test');exit(1);}catch(InvalidArgumentException $x){}
+        expoControlCash($cash,'test');try{expoControlCash($cash,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $cash['kind']='refund';$cash['reference']='TEST-REFUND';$cash['amount']='2000';expoControlCash($cash,'test');
+        $cash['reference']='TEST-OVER';$cash['amount']='9000';try{expoControlCash($cash,'test');exit(1);}catch(InvalidArgumentException $x){}
+        expoControlPlan(['code'=>'STANDARD','rate'=>'17000','enabled'=>'1','version'=>'1'],'test');
+        if((int)query('SELECT rate_minor FROM expo_control_places WHERE id=?',[$id])->fetchColumn()!==1500000)exit(1);
+        $ev=expoControlEvent(['title'=>'Synthetic conference','hall'=>'1','day'=>'2027-02-01','clock'=>'10:30','duration'=>'30'],'test');
+        expoControlState(['id'=>$ev,'state'=>'scheduled','version'=>'1'],'test',true);
+        if(query('SELECT state FROM expo_control_events WHERE id=?',[$ev])->fetchColumn()!=='scheduled')exit(1);
+        echo "EXPO control placement, cash, tariff and event checks passed\n";exit;
     }
     if($cmd==='expo-test'){
         if(getenv('BERGER_EXPO_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM expo_profiles')->fetchColumn()!==0)fail(400,'Disposable EXPO database required');
@@ -564,6 +677,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $error='Неверный email или пароль.';
     }elseif($action==='logout'&&$user){
         $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
+    }elseif($user&&(int)$user['is_admin']===1&&is_string($action)&&str_starts_with($action,'control_')){
+        try{expoControlDispatch($action,$_POST,'admin:'.$user['id']);}catch(InvalidArgumentException $x){fail(400,'Invalid or stale EXPO control record. Check status, slot, date and amounts.');}
+        header('Location: /account.php#expoControl',true,303);exit;
     }elseif($user&&is_string($action)&&str_starts_with($action,'expo_')){
         $uid=(int)$user['id'];$admin=(int)$user['is_admin']===1;
         try{
@@ -620,6 +736,30 @@ $csrf=e($_SESSION['csrf']);
 ?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>BERGER — кабинет клиента</title><style>body{margin:0;background:#eff4f8;color:#102a43;font:16px/1.5 system-ui}header{background:#102a43;color:#fff;padding:22px}main{max-width:900px;margin:auto;padding:20px}section{background:white;border:1px solid #d5e0e9;padding:24px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #aab9c8}textarea,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #aab9c8;font:inherit}details{margin:12px 0}summary{cursor:pointer;font-weight:600}button{background:#226b9b;color:white;border:0;padding:12px 20px;font:inherit;cursor:pointer}small{color:#52697d}a{color:inherit}article{border-top:1px solid #d5e0e9;padding:12px 0;overflow-wrap:anywhere}</style></head><body><header><a href="/">BERGER GLOBAL</a><h1>Кабинет клиента</h1></header><main>
 <?php if(!$user):?><section><h2>Вход по приглашению</h2><p>Доступ предоставляется командой BERGER. Самостоятельная регистрация пока закрыта.</p><?php if($error):?><p role="alert"><?=e($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="login"><label>Email<input type="email" name="email" required maxlength="254" autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><button>Войти</button></form></section>
 <?php else:?><section><p><?=e($user['email'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form></section><?php if((int)$user['is_admin']===1):?>
+<section id="expoControl"><h2>BERGER EXPO ADMIN CONTROL</h2><p>Закрытый операционный центр. Внутренние записи не меняют публичную выставку, не бронируют реальную встречу и не являются договором, счётом или банковской оплатой.</p>
+<p><a href="#expoAnalytics">Аналитика</a> · <a href="#expo">Экспоненты и материалы</a> · <a href="#expoPlaces">Размещение</a> · <a href="#expoEvents">Мероприятия</a> · <a href="#expoCash">Финансы</a> · <a href="#expoPlans">Тарифы</a></p>
+<?php $controlActive=query("SELECT hall,slot,COUNT(*) AS n FROM expo_control_places WHERE state IN ('reserved','confirmed') GROUP BY hall,slot")->fetchAll();$controlOccupied=[];foreach($controlActive as $r)$controlOccupied[$r['hall'].'-'.$r['slot']]=true;
+$controlFinance=query("SELECT COALESCE(SUM(CASE WHEN kind='receipt' THEN amount_minor ELSE 0 END),0) AS receipts,COALESCE(SUM(CASE WHEN kind='refund' THEN amount_minor ELSE 0 END),0) AS refunds FROM expo_control_cash")->fetch();
+$controlPlanned=(int)query("SELECT COALESCE(SUM(agreed_minor),0) FROM expo_control_places WHERE state='reserved'")->fetchColumn();
+$controlConfirmed=(int)query("SELECT COALESCE(SUM(agreed_minor),0) FROM expo_control_places WHERE state IN ('confirmed','finished')")->fetchColumn();?>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px"><article>Занятые слоты<h3><?=count($controlOccupied)?> / 24</h3></article><article>Подтверждённые мероприятия<h3><?=(int)query("SELECT COUNT(*) FROM expo_control_events WHERE state='scheduled'")->fetchColumn()?></h3></article><article>План по резервам<h3><?=e(tradeFormat($controlPlanned))?> ₽</h3></article><article>Согласованная сумма участия<h3><?=e(tradeFormat($controlConfirmed))?> ₽</h3></article><article>Внесённые поступления<h3><?=e(tradeFormat((int)$controlFinance['receipts']))?> ₽</h3></article><article>Внесённые возвраты<h3><?=e(tradeFormat((int)$controlFinance['refunds']))?> ₽</h3></article><article>Чистые поступления<h3><?=e(tradeFormat((int)$controlFinance['receipts']-(int)$controlFinance['refunds']))?> ₽</h3></article></div>
+<p>Итоги за всё время; RUB, ручной учёт отдельно от продаж ПО. Суммы резервов и согласований не являются выручкой. Чистые поступления не являются прибылью.</p>
+<h3 id="expoPlaces">План размещения — 6 павильонов</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Павильон</th><?php for($i=1;$i<=4;$i++):?><th>0<?=$i?></th><?php endfor;?></tr></thead><tbody><?php foreach(EXPO_HALLS as $i=>$name):?><tr><td><?=e($name)?></td><?php for($j=1;$j<=4;$j++):?><td style="padding:6px;border:1px solid #d5e0e9;background:<?=isset($controlOccupied[$i.'-'.$j])?'#dce7f0':'#fff'?>"><?=isset($controlOccupied[$i.'-'.$j])?'Занят':'Свободен'?></td><?php endfor;?></tr><?php endforeach;?></tbody></table></div>
+<?php $controlEligible=query("SELECT p.user_id,p.company,p.hall FROM expo_profiles p JOIN users u ON u.id=p.user_id WHERE p.stage='approved' AND u.enabled=1 AND NOT EXISTS(SELECT 1 FROM expo_control_places c WHERE c.user_id=p.user_id AND c.state IN ('reserved','confirmed')) ORDER BY p.updated DESC LIMIT 100")->fetchAll();$controlPlans=query('SELECT * FROM expo_control_plans ORDER BY monthly_minor')->fetchAll();$controlEnabled=array_values(array_filter($controlPlans,fn($r)=>(int)$r['enabled']===1));?>
+<?php if($controlEligible&&$controlEnabled):?><details><summary>Зарезервировать место</summary><form method="post"><?php expoHidden($csrf,'control_place');?><label>Одобренный экспонент<select name="target"><?php foreach($controlEligible as $r):?><option value="<?=(int)$r['user_id']?>"><?=e($r['company'].' / '.EXPO_HALLS[$r['hall']])?></option><?php endforeach;?></select></label><label>Номер стенда (в отрасли экспонента)<select name="slot"><?php for($i=1;$i<=4;$i++):?><option value="<?=$i?>">0<?=$i?></option><?php endfor;?></select></label><label>Тариф<select name="plan"><?php foreach($controlEnabled as $r):?><option value="<?=e($r['code'])?>"><?=e($r['code'].' — '.tradeFormat((int)$r['monthly_minor']))?> ₽/мес.</option><?php endforeach;?></select></label><label>Начало<input type="date" name="start" required></label><label>Окончание<input type="date" name="end" required></label><label>Согласованная сумма за весь период, ₽ (вручную)<input name="agreed" inputmode="decimal" required></label><button>Создать внутренний резерв</button></form></details><?php else:?><p>Для нового резерва необходим одобренный свободный экспонент и действующий тариф.</p><?php endif;?>
+<?php $cp=filter_var($_GET['control_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$places=query('SELECT c.*,p.company FROM expo_control_places c JOIN expo_profiles p ON p.user_id=c.user_id ORDER BY c.created DESC,c.id LIMIT 26 OFFSET '.(($cp-1)*25))->fetchAll();$cMore=count($places)>25;$places=array_slice($places,0,25);$pStates=['reserved'=>['confirmed','cancelled'],'confirmed'=>['finished','cancelled']];foreach($places as $r):?><article><strong><?=e($r['company'])?> · <?=e(EXPO_HALLS[$r['hall']])?> / 0<?=(int)$r['slot']?></strong><p><?=e($r['plan'])?> · <?=e($r['start_day'].' — '.$r['end_day'])?> · <?=e(EXPO_PLACE_STATES[$r['state']])?></p><p>Сумма периода: <?=e(tradeFormat((int)$r['agreed_minor']))?> ₽; тариф при резерве: <?=e(tradeFormat((int)$r['rate_minor']))?> ₽/мес.</p>
+<?php $net=(int)query("SELECT COALESCE(SUM(CASE WHEN kind='receipt' THEN amount_minor ELSE -amount_minor END),0) FROM expo_control_cash WHERE place_id=?",[$r['id']])->fetchColumn();?><p>Чистые внесённые поступления: <?=e(tradeFormat($net))?> ₽</p>
+<?php if(isset($pStates[$r['state']])):?><form method="post"><?php expoHidden($csrf,'control_place_state');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><select name="state"><?php foreach($pStates[$r['state']] as $st):?><option value="<?=e($st)?>"><?=e(EXPO_PLACE_STATES[$st])?></option><?php endforeach;?></select><button>Сохранить статус</button></form><?php endif;?>
+<?php if(in_array($r['state'],['confirmed','finished'],true)||$net>0):?><details><summary>Внести поступление или возврат</summary><form method="post"><?php expoHidden($csrf,'control_cash');?><input type="hidden" name="place" value="<?=e($r['id'])?>"><label>Операция<select name="kind"><?php if(in_array($r['state'],['confirmed','finished'],true)):?><option value="receipt">Поступление</option><?php endif;?><?php if($net>0):?><option value="refund">Возврат</option><?php endif;?></select></label><label>Сумма ₽<input name="amount" inputmode="decimal" required></label><label>Уникальный номер банковского документа (без реквизитов)<input name="reference" maxlength="60" required></label><label>Дата фактической операции<input type="date" name="day" required></label><button>Записать подтверждённую вручную операцию</button></form></details><?php endif;?></article><?php endforeach;?>
+<p><?php if($cp>1):?><a href="?control_page=<?=$cp-1?>#expoPlaces">← Назад</a> · <?php endif;?>Страница <?=$cp?><?php if($cMore):?> · <a href="?control_page=<?=$cp+1?>#expoPlaces">Далее →</a><?php endif;?></p><p>Резерв блокирует слот независимо от дат до отмены или завершения. EXCLUSIVE здесь только тарифная запись, отдельное VIP-пространство согласовывается вручную.</p>
+<h3 id="expoEvents">Реестр мероприятий (МСК, UTC+3)</h3><details><summary>Создать мероприятие</summary><form method="post"><?php expoHidden($csrf,'control_event');?><label>Название<input name="title" maxlength="120" required></label><label>Отрасль<select name="hall"><?php foreach(EXPO_HALLS as $i=>$name):?><option value="<?=$i?>"><?=e($name)?></option><?php endforeach;?></select></label><label>Дата<input type="date" name="day" required></label><label>Время МСК<input type="time" name="clock" required></label><label>Продолжительность, минут<input type="number" name="duration" min="5" max="480" value="30" required></label><button>Создать черновик мероприятия</button></form></details>
+<?php $ep=filter_var($_GET['control_event_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;$events=query('SELECT * FROM expo_control_events ORDER BY day DESC,clock DESC,id LIMIT 26 OFFSET '.(($ep-1)*25))->fetchAll();$eMore=count($events)>25;$events=array_slice($events,0,25);$eStates=['draft'=>['scheduled','cancelled'],'scheduled'=>['completed','cancelled']];foreach($events as $r):?><article><strong><?=e($r['title'])?></strong><p><?=e($r['day'].' '.$r['clock'])?> МСК · <?=e(EXPO_HALLS[$r['hall']])?> · <?=(int)$r['duration']?> мин · <?=e(EXPO_EVENT_STATES[$r['state']])?></p><?php if(isset($eStates[$r['state']])):?><form method="post"><?php expoHidden($csrf,'control_event_state');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><select name="state"><?php foreach($eStates[$r['state']] as $st):?><option value="<?=e($st)?>"><?=e(EXPO_EVENT_STATES[$st])?></option><?php endforeach;?></select><button>Сохранить статус</button></form><?php endif;?></article><?php endforeach;?>
+<p><?php if($ep>1):?><a href="?control_event_page=<?=$ep-1?>#expoEvents">← Назад</a> · <?php endif;?>Страница <?=$ep?><?php if($eMore):?> · <a href="?control_event_page=<?=$ep+1?>#expoEvents">Далее →</a><?php endif;?></p><p>Не публикуется на EXPO LIVE автоматически; проверка пересечений, приглашения и видеосвязь не подключены.</p>
+<h3 id="expoCash">Журнал финансовых операций</h3><p>Ручные записи по документам. Нет банковской интеграции, фискализации и автоматических платежей. Записи неизменяемые; возврат учитывается отдельно.</p>
+<?php $fp=filter_var($_GET['control_cash_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;$cashRows=query('SELECT c.*,p.company FROM expo_control_cash c JOIN expo_control_places x ON x.id=c.place_id JOIN expo_profiles p ON p.user_id=x.user_id ORDER BY c.day DESC,c.created DESC,c.id LIMIT 51 OFFSET '.(($fp-1)*50))->fetchAll();$fMore=count($cashRows)>50;foreach(array_slice($cashRows,0,50) as $r):?><article><?=e($r['day'].' · '.$r['company'].' · '.$r['reference'])?><br><?=e($r['kind']==='receipt'?'Поступление':'Возврат')?> — <?=e(tradeFormat((int)$r['amount_minor']))?> ₽</article><?php endforeach;?><p><?php if($fp>1):?><a href="?control_cash_page=<?=$fp-1?>#expoCash">← Назад</a> · <?php endif;?>Страница <?=$fp?><?php if($fMore):?> · <a href="?control_cash_page=<?=$fp+1?>#expoCash">Далее →</a><?php endif;?></p>
+<h3 id="expoPlans">Внутренние тарифы</h3><p>Изменения применяются к новым резервам, не меняют ранее согласованные суммы или публичную страницу. Публичные цены обновляются отдельно после согласования.</p>
+<?php foreach($controlPlans as $r):?><details><summary><?=e($r['code'])?> — <?=e(tradeFormat((int)$r['monthly_minor']))?> ₽/мес. · <?=(int)$r['enabled']===1?'Активен':'Выключен'?></summary><form method="post"><?php expoHidden($csrf,'control_plan');?><input type="hidden" name="code" value="<?=e($r['code'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><label>Новый тариф, ₽/мес.<input name="rate" value="<?=e(str_replace(' ','',tradeFormat((int)$r['monthly_minor'])))?>" inputmode="decimal" required></label><label>Доступность<select name="enabled"><option value="1" <?=(int)$r['enabled']===1?'selected':''?>>Активен</option><option value="0" <?=(int)$r['enabled']===0?'selected':''?>>Выключен</option></select></label><button>Сохранить внутренний тариф</button></form></details><?php endforeach;?></section>
 <section id="expoAnalytics"><h2>BERGER EXPO ANALYTICS</h2><p>События с добровольным включением статистики. Просмотры не равны уникальным посетителям; черновики не равны отправленным заявкам. Счётчики не защищены от накрутки. Данные в UTC, за последние 30 дней.</p>
 <?php $statsPath=$dir.'/expo_stats.sqlite';$analyticsRows=[];$analyticsAvailable=false;
 if(is_file($statsPath)&&!is_link($statsPath)){try{$adb=new PDO('sqlite:'.$statsPath,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);$adb->exec('PRAGMA query_only=ON; PRAGMA busy_timeout=3000');$stmt=$adb->prepare('SELECT event,hall,booth,SUM(n) AS n FROM counts WHERE day>=? GROUP BY event,hall,booth');$stmt->execute([gmdate('Y-m-d',time()-29*86400)]);$analyticsRows=$stmt->fetchAll();$analyticsAvailable=true;}catch(Throwable $x){}}

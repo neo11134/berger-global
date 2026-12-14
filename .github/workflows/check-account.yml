@@ -92,3 +92,4 @@ jobs:
           BERGER_EXPO_TEST=1 php backend/account.php expo-test
           php -l backend/expo_stats.php
           php backend/test_expo_stats.php
+          BERGER_EXPO_CONTROL_TEST=1 php backend/account.php expo-control-test
