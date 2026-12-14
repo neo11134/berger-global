@@ -1,0 +1,113 @@
+<?php
+declare(strict_types=1);
+// Staging only. Requires PHP 8.1+, PDO SQLite, HTTPS, private state directory.
+umask(0077);
+const PRODUCTS = ['DENTAL_PROFIT'=>4990,'DENTAL_CONTROL'=>7990,'AUTO_CONTROL'=>7990,'AUTO_DESIGN'=>3990,'BUSINESS_CONTROL'=>6990,'TENDER'=>5990,'TRADE'=>7990,'BUILD_PRO'=>4990,'OFFICE'=>3990,'EXPO_SYSTEM'=>14990];
+const STATES=['new','review','accepted','closed','cancelled'];
+function fail(int $code,string $message): never {
+    if(PHP_SAPI==='cli'){fwrite(STDERR,$message.PHP_EOL);exit(1);}
+    http_response_code($code);header('Content-Type: text/plain; charset=UTF-8');echo $message;exit;
+}
+function e(string $s): string {return htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+function quote(array $ids): array {
+    $ids=array_values(array_unique($ids));sort($ids);
+    if(!$ids||count($ids)>count(PRODUCTS))throw new InvalidArgumentException('Choose products');
+    $total=0;foreach($ids as $id){if(!is_string($id)||!isset(PRODUCTS[$id]))throw new InvalidArgumentException('Unknown product');$total+=PRODUCTS[$id];}
+    return [$ids,count($ids)===count(PRODUCTS)?min($total,49990):$total];
+}
+if(PHP_SAPI==='cli'&&($argv[1]??'')==='test'){
+    if(quote(array_keys(PRODUCTS))[1]!==49990||quote(['DENTAL_PROFIT','DENTAL_CONTROL'])[1]!==12980||quote(['OFFICE','OFFICE'])[1]!==3990)exit(1);
+    try{quote(['UNKNOWN']);exit(1);}catch(InvalidArgumentException $x){}
+    echo "Pricing checks passed\n";exit;
+}
+$dir=getenv('BERGER_ACCOUNT_STATE');
+$root=realpath($_SERVER['DOCUMENT_ROOT']??'');
+if(!$dir||!is_dir($dir)||!($dir=realpath($dir)))fail(503,'Account service not configured');
+if(PHP_SAPI!=='cli'&&(!$root||$dir===$root||str_starts_with($dir,$root.DIRECTORY_SEPARATOR)))fail(503,'Private storage required');
+if((fileperms($dir)&0077)!==0)fail(503,'Private storage must have permissions 0700');
+if(!extension_loaded('pdo_sqlite'))fail(503,'Database driver unavailable');
+try{
+    $db=new PDO('sqlite:'.$dir.'/accounts.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $db->exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
+    $db->exec("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,hash TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),products TEXT NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,request_id TEXT NOT NULL,UNIQUE(user_id,request_id));
+    CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,started INTEGER NOT NULL,count INTEGER NOT NULL)");
+}catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
+function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
+if(PHP_SAPI==='cli'){
+    $cmd=$argv[1]??'';
+    if($cmd==='init'){echo "Database initialized\n";exit;}
+    if($cmd==='invite'){
+        $email=strtolower(trim($argv[2]??''));
+        if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>254)fail(400,'Invalid email');
+        // Password is read from stdin, never argv. Provision using a secure non-echoing input method.
+        $password=rtrim((string)fgets(STDIN),"\r\n");
+        if(strlen($password)<14||strlen($password)>72)fail(400,'Password must be 14–72 bytes');
+        query('INSERT INTO users(email,hash) VALUES(?,?)',[$email,password_hash($password,PASSWORD_DEFAULT)]);
+        echo "Account created\n";exit;
+    }
+    if($cmd==='status'){
+        $id=$argv[2]??'';$state=$argv[3]??'';
+        if(!in_array($state,STATES,true)||!preg_match('/^[a-f0-9]{32}$/D',$id))fail(400,'Invalid status or order ID');
+        $s=query('UPDATE orders SET status=? WHERE id=?',[$state,$id]);echo "Updated: ".$s->rowCount()."\n";exit;
+    }
+    fail(400,'Commands: test, init, invite EMAIL (password via stdin), status ORDER_ID STATE');
+}
+if(($_SERVER['HTTPS']??'')!=='on'&&($_SERVER['HTTPS']??'')!=='1')fail(403,'HTTPS required');
+header('Cache-Control: no-store, private');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header('Content-Type: text/html; charset=UTF-8');
+if(!is_dir($dir.'/sessions')&&!mkdir($dir.'/sessions',0700,true)&&!is_dir($dir.'/sessions'))fail(503,'Session storage unavailable');
+ini_set('session.use_strict_mode','1');ini_set('session.use_only_cookies','1');ini_set('session.gc_maxlifetime','1800');
+session_save_path($dir.'/sessions');session_name('BERGER_ACCOUNT');
+session_set_cookie_params(['lifetime'=>0,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
+session_start();
+if(isset($_SESSION['last'])&&time()-(int)$_SESSION['last']>1800){$_SESSION=[];session_regenerate_id(true);}
+$_SESSION['last']=time();$_SESSION['csrf']??=bin2hex(random_bytes(32));
+function redirect(): never {header('Location: /account.php',true,303);exit;}
+function throttle(string $bucket): bool {
+    global $db;$now=time();
+    $db->exec('BEGIN IMMEDIATE');
+    try{
+        query('DELETE FROM attempts WHERE started < ?',[$now-900]);
+        $row=query('SELECT count FROM attempts WHERE bucket=?',[$bucket])->fetch();
+        if($row&&(int)$row['count']>=10){$db->exec('COMMIT');return false;}
+        query('INSERT INTO attempts(bucket,started,count) VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1',[$bucket,$now]);
+        $db->exec('COMMIT');return true;
+    }catch(Throwable $x){$db->exec('ROLLBACK');throw $x;}
+}
+$user=isset($_SESSION['uid'])?query('SELECT id,email FROM users WHERE id=? AND enabled=1',[(int)$_SESSION['uid']])->fetch():false;
+if(!$user)unset($_SESSION['uid']);
+$error='';
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    if(!is_string($_POST['csrf']??null)||!hash_equals($_SESSION['csrf'],$_POST['csrf']))fail(403,'Invalid request');
+    $action=$_POST['action']??'';
+    if($action==='login'&&!$user){
+        $email=is_string($_POST['email']??null)?strtolower(trim($_POST['email'])):'';
+        $password=is_string($_POST['password']??null)?$_POST['password']:'';
+        if(strlen($email)>254||strlen($password)>72)fail(400,'Invalid request');
+        $ip=hash('sha256','ip:'.($_SERVER['REMOTE_ADDR']??'unknown'));
+        $account=hash('sha256','account:'.$email);
+        if(!throttle($ip)||!throttle($account))fail(429,'Too many attempts. Try later.');
+        $row=query('SELECT id,hash FROM users WHERE email=? AND enabled=1',[$email])->fetch();
+        $hash=$row?$row['hash']:'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+        $ok=password_verify($password,$hash);
+        if($row&&$ok){session_regenerate_id(true);$_SESSION=['uid'=>(int)$row['id'],'last'=>time(),'csrf'=>bin2hex(random_bytes(32))];redirect();}
+        $error='Неверный email или пароль.';
+    }elseif($action==='logout'&&$user){
+        $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
+    }elseif($action==='order'&&$user){
+        $items=$_POST['products']??[];$rid=$_POST['request_id']??'';
+        if(!is_array($items)||count($items)>10||!is_string($rid)||!preg_match('/^[a-f0-9]{32}$/D',$rid)||count(array_filter($items,'is_string'))!==count($items))fail(400,'Invalid order');
+        try{[$ids,$total]=quote($items);}catch(InvalidArgumentException $x){fail(400,'Invalid product selection');}
+        if((int)query('SELECT COUNT(*) FROM orders WHERE user_id=? AND created>?',[$user['id'],time()-86400])->fetchColumn()>=20)fail(429,'Order limit reached');
+        query('INSERT INTO orders(id,user_id,products,total,status,created,request_id) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,request_id) DO NOTHING',[bin2hex(random_bytes(16)),$user['id'],json_encode($ids,JSON_THROW_ON_ERROR),$total,'new',time(),$rid]);
+        redirect();
+    }else fail(400,'Unknown action');
+}elseif($_SERVER['REQUEST_METHOD']!=='GET')fail(405,'Method not allowed');
+$csrf=e($_SESSION['csrf']);
+?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>BERGER — кабинет клиента</title><style>body{margin:0;background:#eff4f8;color:#102a43;font:16px/1.5 system-ui}header{background:#102a43;color:#fff;padding:22px}main{max-width:900px;margin:auto;padding:20px}section{background:white;border:1px solid #d5e0e9;padding:24px;margin:16px 0}label{display:block;margin:10px 0}input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #aab9c8}button{background:#226b9b;color:white;border:0;padding:12px 20px;font:inherit;cursor:pointer}small{color:#52697d}a{color:inherit}article{border-top:1px solid #d5e0e9;padding:12px 0;overflow-wrap:anywhere}</style></head><body><header><a href="/">BERGER GLOBAL</a><h1>Кабинет клиента</h1></header><main>
+<?php if(!$user):?><section><h2>Вход по приглашению</h2><p>Доступ предоставляется командой BERGER. Самостоятельная регистрация пока закрыта.</p><?php if($error):?><p role="alert"><?=e($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="login"><label>Email<input type="email" name="email" required maxlength="254" autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><button>Войти</button></form></section>
+<?php else:?><section><p><?=e($user['email'])?></p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="logout"><button>Выйти</button></form></section><section><h2>Новая заявка</h2><p>Цены предварительные. Заявка не является оплатой или подтверждённым договором.</p><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="order"><input type="hidden" name="request_id" value="<?=bin2hex(random_bytes(16))?>"><?php foreach(PRODUCTS as $id=>$price):?><label><input type="checkbox" name="products[]" value="<?=e($id)?>"> BERGER <?=e(str_replace('_',' ',$id))?> — <?=number_format($price,0,',',' ')?> ₽</label><?php endforeach;?><p>Все 10 программ — 49 990 ₽.</p><button>Создать заявку</button></form></section><section><h2>Мои заявки</h2><?php $orders=query('SELECT id,products,total,status,created FROM orders WHERE user_id=? ORDER BY created DESC LIMIT 100',[$user['id']])->fetchAll();$names=['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'];if(!$orders):?><p>Заявок пока нет.</p><?php endif;foreach($orders as $o):?><article><strong><?=e($o['id'])?></strong><p><?=e(gmdate('Y-m-d H:i',$o['created']))?> UTC · <?=e($names[$o['status']]??'Неизвестно')?></p><p><?=e(implode(', ',json_decode($o['products'],true,512,JSON_THROW_ON_ERROR)))?></p><p><?=number_format($o['total'],0,',',' ')?> ₽</p></article><?php endforeach;?></section><?php endif;?><small>Не вводите медицинские и иные конфиденциальные данные.</small></main></body></html>
