@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://berger-global.com/sitemap.xml
