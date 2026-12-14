@@ -75,3 +75,15 @@ jobs:
           php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM releases")->fetchColumn()!==1)exit(1);'
           php backend/account.php withdraw-release OFFICE
           php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM releases")->fetchColumn()!==0)exit(1); echo "Release registry checks passed\n";'
+          if php backend/account.php record-refund aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa REFUND-TEST 1; then
+            echo "Incorrect refund amount was accepted"
+            exit 1
+          fi
+          php backend/account.php record-refund aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa REFUND-TEST 3990
+          php backend/account.php record-refund aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa REFUND-TEST 3990
+          if php backend/account.php issue-licenses aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; then
+            echo "Refunded order was eligible for licensing"
+            exit 1
+          fi
+          php backend/account.php payment-summary | python3 -c 'import json,sys; p=json.load(sys.stdin); assert p=={"currency":"RUB","confirmed_payments":3990,"confirmed_full_refunds":3990,"net_confirmed":0}'
+          php -r '$db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite"); if((int)$db->query("SELECT COUNT(*) FROM refunds")->fetchColumn()!==1)exit(1); echo "Refund reconciliation checks passed\n";'
