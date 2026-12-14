@@ -7,6 +7,25 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(url);
+assert.equal(await page.locator('#studioHall').inputValue(),'0');
+await page.locator('#studioHall').selectOption('1');
+await page.locator('#studioProduct').selectOption('2');
+await page.locator('#studioLayout').selectOption('2');
+await page.locator('#studioTheme').selectOption('2');
+await page.locator('#studioName').fill('TEST BOOTH');
+const before=await page.evaluate(()=>studio.faces.length);
+await page.locator('#studioCounter').uncheck();
+assert.ok(await page.evaluate(()=>studio.faces.length)<before);
+await page.locator('#studioRight').click();
+assert.equal(await page.evaluate(()=>studio.angle),15);
+await page.locator('#studioRequest').click();
+assert.equal(await page.locator('#role').inputValue(),'0');
+assert.equal(await page.locator('#sector').inputValue(),'1');
+assert.match(await page.locator('[name=message]').inputValue(),/TEST BOOTH/);
+await page.locator('[name=message]').fill('');
+await page.waitForTimeout(100);
+assert.ok(await page.evaluate(()=>{const c=document.querySelector('#studioCanvas');return c.width>=300&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v>0);}));
+
 assert.equal(await page.locator('#tourHall').inputValue(),'-1');
 assert.equal(await page.locator('#tourBooths button').count(),6);
 assert.equal(await page.locator('#tourCatalog button').count(),24);
