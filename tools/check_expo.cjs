@@ -7,6 +7,15 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(url);
+assert.equal(await page.locator('#expoJourney article').count(),4);
+await page.locator('#expoDirectory summary').click();
+assert.equal(await page.locator('#expoDirectory nav a').count(),8);
+await page.locator('#expoDirectory a[href="#expoMarket"]').click();
+assert.equal(await page.locator('#expoDirectory').getAttribute('open'),null);
+assert.equal(await page.evaluate(()=>location.hash),'#expoMarket');
+assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#expoDirectory a, #expoJourney a[href^="#"]')].every(a=>document.querySelector(a.getAttribute('href')))));
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'horizontal overflow');
+
 assert.equal(await page.locator('#analyticsOpt').isChecked(),false);
 assert.equal(await page.evaluate(()=>analyticsActive),false);
 const posted=[];
