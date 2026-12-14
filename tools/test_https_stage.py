@@ -9,6 +9,7 @@ import re
 import secrets
 import sqlite3
 import sys
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,7 +32,7 @@ def main(root, state):
     source = (state / "account.php").read_bytes()
     blob = hashlib.sha1(b"blob " + str(len(source)).encode() + b"\x00" + source).hexdigest()
     require(blob == SOURCE_BLOB, "Pinned backend")
-    with sqlite3.connect(state / "accounts.sqlite") as db:
+    with sqlite3.connect(str(state / "accounts.sqlite")) as db:
         users = db.execute("SELECT email,enabled,EXISTS(SELECT 1 FROM admins WHERE user_id=users.id) FROM users ORDER BY email").fetchall()
     require(users == [("admin@example.invalid",1,1),("client@example.invalid",1,0)], "Synthetic accounts only")
     tag = secrets.token_hex(12)
@@ -101,7 +102,7 @@ require '%s';
         post={"csrf":csrf,"action":"order","request_id":rid,"products[]":["OFFICE"]}
         page=request(client,post,303)
         request(client,post,303)
-        with sqlite3.connect(state/"accounts.sqlite") as db:
+        with sqlite3.connect(str(state/"accounts.sqlite")) as db:
             rows=db.execute("SELECT id,total,status FROM orders WHERE request_id=?",(rid,)).fetchall()
         require(len(rows)==1 and rows[0][1:]==(3990,"new"),"Order price and duplicate prevention")
         oid=rows[0][0]
@@ -114,7 +115,7 @@ require '%s';
         ap=request(admin,{"csrf":field(ap,"csrf"),"action":"admin_status","order_id":oid,"state":"review"},303)
         require("На рассмотрении" in ap,"Administrator status update")
         ap=request(admin,{"csrf":field(ap,"csrf"),"action":"admin_status","order_id":oid,"state":"cancelled"},303)
-        with sqlite3.connect(state/"accounts.sqlite") as db:
+        with sqlite3.connect(str(state/"accounts.sqlite")) as db:
             require(db.execute("SELECT status FROM orders WHERE id=?",(oid,)).fetchone()==("cancelled",),"Synthetic order closed by cancellation")
         page=request(client)
         page=request(client,{"csrf":field(page,"csrf"),"action":"logout"},303)
@@ -123,8 +124,8 @@ require '%s';
         ap=request(admin,{"csrf":field(ap,"csrf"),"action":"logout"},303)
         require("Вход по приглашению" in ap,"Administrator logout")
     finally:
-        if made_public: public.unlink(missing_ok=True)
-        if made_private: private.unlink(missing_ok=True)
+        if made_public and public.exists(): public.unlink()
+        if made_private and private.exists(): private.unlink()
         print("Temporary HTTPS endpoint removed",flush=True)
     print("HTTPS STAGING: OK",flush=True)
 
@@ -140,4 +141,6 @@ if __name__=="__main__":
         # Never print request headers, passwords or response bodies.
         print("HTTPS STAGING: FAIL ("+type(exc).__name__+")",file=sys.stderr)
         if isinstance(exc,RuntimeError): print(str(exc),file=sys.stderr)
+        for frame in traceback.extract_tb(exc.__traceback__):
+            print("Failure location: "+pathlib.Path(frame.filename).name+":"+str(frame.lineno),file=sys.stderr)
         sys.exit(1)
