@@ -1,10 +1,22 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-(async()=>{const browser=await chromium.launch({headless:true});
+const http=require('node:http'),fs=require('node:fs');
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/expo.html'?'expo.html':/^\/assets\/sector-\d+\.webp$/.test(u.pathname)||u.pathname==='/assets/earth.webp'?u.pathname.slice(1):null;if(!p){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':'image/webp');res.end(data);});});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/expo.html';const browser=await chromium.launch({headless:true});
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.goto('file://'+path.resolve('expo.html'));
+await page.goto(url);
+assert.equal(await page.locator('#tourHall').inputValue(),'-1');
+assert.equal(await page.locator('#tourBooths button').count(),6);
+assert.equal(await page.locator('#tourCatalog button').count(),24);
+await page.locator('#tourCatalogSearch').fill('AGV');
+assert.equal(await page.locator('#tourCatalog button').count(),1);
+await page.locator('#tourCatalogSearch').fill('');
+await page.locator('#tourBooths button').nth(1).click();
+assert.equal(await page.locator('#tourHall').inputValue(),'1');
+await page.locator('#tourLobby').click();
+assert.equal(await page.locator('#tourHall').inputValue(),'-1');
 await page.locator('#tourHall').selectOption('3');
 assert.match(await page.locator('#tourHallTitle').textContent(),/04/);
 assert.equal(await page.locator('#tourBooths button').count(),4);
@@ -27,4 +39,4 @@ await page.waitForTimeout(300);
 assert.ok(await page.evaluate(()=>{const c=document.querySelector('#tourCanvas');return c.width>300&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v>0);}));
 assert.deepEqual(errors,[]);
 await page.close();}
-console.log('EXPO 3D desktop/mobile interaction checks passed');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});
+console.log('EXPO 3D desktop/mobile interaction checks passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
