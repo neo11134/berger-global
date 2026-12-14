@@ -1,0 +1,19 @@
+name: Check EXPO 3D
+on:
+  push:
+    branches: [main]
+    paths: ['expo.html', '.github/workflows/check-expo.yml', 'tools/check_expo.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/check_expo.cjs
