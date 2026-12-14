@@ -1,0 +1,51 @@
+name: Check BERGER account staging
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/check-account.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP and database checks
+        run: |
+          php -v
+          php -l backend/account.php
+          php backend/account.php test
+          php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'
+          state="$(mktemp -d)"
+          trap 'rm -rf "$state"' EXIT
+          chmod 700 "$state"
+          export BERGER_ACCOUNT_STATE="$state"
+          php backend/account.php init
+          openssl rand -hex 24 | php backend/account.php invite customer@example.invalid
+          openssl rand -hex 24 | php backend/account.php invite-admin admin@example.invalid
+          php backend/account.php disable customer@example.invalid
+          php backend/account.php enable customer@example.invalid
+          php -r '
+            $db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite");
+            if ((int)$db->query("SELECT COUNT(*) FROM users")->fetchColumn()!==2) exit(1);
+            if ((int)$db->query("SELECT COUNT(*) FROM admins")->fetchColumn()!==1) exit(1);
+            if ((int)$db->query("SELECT COUNT(*) FROM users WHERE enabled=1")->fetchColumn()!==2) exit(1);
+            if ((int)$db->query("SELECT COUNT(*) FROM audit")->fetchColumn()!==4) exit(1);
+            $customer=(int)$db->query("SELECT id FROM users WHERE email = \"customer@example.invalid\"")->fetchColumn();
+            $s=$db->prepare("INSERT INTO orders(id,user_id,products,total,status,created,request_id) VALUES(?,?,?,?,?,?,?)");
+            $s->execute([str_repeat("a",32),$customer,json_encode(["OFFICE"]),3990,"new",time(),str_repeat("b",32)]);
+          '
+          if php backend/account.php status aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa closed; then
+            echo "Invalid status transition was accepted"
+            exit 1
+          fi
+          php backend/account.php status aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa review
+          php backend/account.php status aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa accepted
+          php backend/account.php status aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa closed
+          php -r '
+            $db=new PDO("sqlite:".getenv("BERGER_ACCOUNT_STATE")."/accounts.sqlite");
+            if ($db->query("SELECT status FROM orders")->fetchColumn()!=="closed") exit(1);
+            if ((int)$db->query("SELECT COUNT(*) FROM audit")->fetchColumn()!==7) exit(1);
+            echo "Staging database checks passed\n";
+          '
