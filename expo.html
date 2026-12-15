@@ -725,4 +725,50 @@ document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)ret
  window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop);window.addEventListener('berger-expo-render',sync);document.addEventListener('click',e=>{if(e.target.closest('[data-lang],#tourFull'))sync();});document.addEventListener('keydown',e=>{if(e.key==='Escape')sync();});sync();
 })();
 
+
+/* Compact in-scene directory and schematic position indicator. */
+(()=>{
+ const hud=document.getElementById('expoHud'),screen=document.querySelector('#tourShell .tour-view');
+ if(!hud||!screen||document.getElementById('expoHudDirectory'))return;
+ const style=document.createElement('style');style.textContent=`
+ #expoHud .hud-tools{position:absolute;top:66px;right:10px;display:flex;gap:6px;pointer-events:none}
+ #expoHud .hud-tools button{min-height:44px}
+ #expoHud .hud-tools button[aria-expanded=true]{background:#dfc59c;color:#142635}
+ #expoHudDirectory{position:absolute;top:119px;right:10px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 132px);overflow:auto;overscroll-behavior:contain;background:#102a43f5;color:#fff;border:1px solid #e8d2ae90;border-radius:8px;padding:12px;pointer-events:auto;box-shadow:0 6px 24px #0005}
+ #expoHudDirectory label{display:block;color:#e5e9ec;font-size:12px;margin:8px 0}
+ #expoHudDirectory select{display:block;width:100%;margin-top:5px;font-size:16px;background:#fff;color:#102a43;border-radius:4px;padding:7px}
+ #expoHudMap{position:absolute;left:12px;top:52px;width:110px;padding:8px;color:#fff;background:#102a43dd;border-radius:8px;border:1px solid #e8d2ae90;pointer-events:none}
+ #expoHudMap svg{display:block;width:100%;height:auto}
+ #expoHudMap figcaption{font-size:10px;line-height:1.3;overflow-wrap:anywhere}
+ #expoHud [hidden]{display:none!important}
+ .expo-hud-minimal #expoHud .hud-top,.expo-hud-minimal #expoHud .hud-pad,.expo-hud-minimal #expoHud .hud-tools button:not([data-hud-extra="hide"]),.expo-hud-minimal #expoJoystick,.expo-hud-minimal .tour-mark{display:none!important}
+ .expo-hud-minimal #expoHud .hud-tools{top:10px}
+ @media(max-width:600px){#expoHud .hud-tools{top:57px;right:7px;gap:4px}#expoHudDirectory{top:108px;right:7px;max-height:calc(100% - 120px)}#expoHudMap{top:48px;left:8px;width:80px;padding:5px}#expoHud .hud-tools button{min-width:42px;padding:6px}}
+ `;document.head.append(style);
+ const tools=document.createElement('div');tools.className='hud-tools';hud.append(tools);
+ const names={ru:['Залы','Карта','Скрыть','Показать','Раздел','Павильон','Выберите павильон','Положение в зале'],en:['Halls','Map','Hide','Show','Section','Pavilion','Select pavilion','Position in hall'],zh:['展厅','地图','隐藏','显示','展区','展馆','选择展馆','展厅位置']};
+ const words=()=>names[lang]||names.en;
+ const make=(key,glyph)=>{const b=document.createElement('button');b.type='button';b.dataset.hudExtra=key;const g=document.createElement('span');g.className='hud-icon';g.textContent=glyph;g.setAttribute('aria-hidden','true');const l=document.createElement('span');l.className='hud-label';b.append(g,l);tools.append(b);return b;};
+ const directory=make('directory','▦'),map=make('map','◎'),hide=make('hide','◉');directory.setAttribute('aria-controls','expoHudDirectory');map.setAttribute('aria-controls','expoHudMap');
+ const panel=document.createElement('section');panel.id='expoHudDirectory';panel.hidden=true;hud.append(panel);
+ const section=document.createElement('select'),hall=document.createElement('select');section.id='expoHudSection';hall.id='expoHudHall';
+ const sectionLabel=document.createElement('label'),hallLabel=document.createElement('label');const sectionText=document.createElement('span'),hallText=document.createElement('span');sectionLabel.append(sectionText,section);hallLabel.append(hallText,hall);panel.append(sectionLabel,hallLabel);
+ const figure=document.createElement('figure');figure.id='expoHudMap';figure.style.margin='0';figure.hidden=true;figure.setAttribute('aria-hidden','true');const caption=document.createElement('figcaption');const ns='http://www.w3.org/2000/svg';const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 100 120');figure.append(svg,caption);hud.append(figure);
+ const shape=(name,attrs)=>{const e=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
+ svg.append(shape('rect',{x:2,y:2,width:96,height:116,rx:4,fill:'#162f43',stroke:'#cbb28a'}),shape('path',{d:'M50 4V116',stroke:'#597384','stroke-dasharray':'4 5'}));
+ const blocks=shape('g',{}),arrow=shape('path',{d:'M0 -7L5 6L0 3L-5 6Z',fill:'#fff1d2',stroke:'#102a43','stroke-width':1});svg.append(blocks,arrow);
+ let lastKey='',minimal=false;
+ function sync(){const s=window.BergerExpo.snapshot(),w=words();for(const [b,label] of [[directory,w[0]],[map,w[1]],[hide,minimal?w[3]:w[2]]]){b.title=label;b.setAttribute('aria-label',label);const l=b.querySelector('.hud-label');if(l.textContent!==label)l.textContent=label;}sectionText.textContent=w[4];hallText.textContent=w[5];section.setAttribute('aria-label',w[4]);hall.setAttribute('aria-label',w[5]);directory.setAttribute('aria-expanded',String(!panel.hidden));map.setAttribute('aria-expanded',String(!figure.hidden));hide.setAttribute('aria-pressed',String(minimal));
+ const group=s.grand?-1:s.hall>=0?s.hallGroup:s.complex,key=[s.language,group,s.hall,s.grand].join('/');
+ if(key!==lastKey){lastKey=key;section.replaceChildren(...industryGroups.map((g,i)=>new Option(g[idx()],String(i))));if(s.grand)section.prepend(new Option(t('engineGrand'),'-1'));section.value=String(group);hall.replaceChildren(new Option(w[6],'-1'),...halls.flatMap((h,i)=>group<0||hallGroups[i]===group?[new Option(h.name[idx()],String(i))]:[]));hall.value=String(s.hall);caption.textContent=s.title;
+ const count=s.grand?12:s.hall<0?s.entries.length:4;const rows=Math.max(1,Math.ceil(count/2));blocks.replaceChildren(...Array.from({length:count},(_,i)=>shape('rect',{x:i%2?70:5,y:8+Math.floor(i/2)*104/rows,width:25,height:Math.min(28,92/rows),rx:2,fill:'#7492a2',stroke:'#bca47c','stroke-width':.5})));}
+ if(!figure.hidden){const p=s.pose;arrow.setAttribute('transform','translate('+Math.max(32,Math.min(68,50-p.x*7))+' '+Math.max(8,Math.min(112,114-p.z*4.4))+') rotate('+(-p.yaw*180/Math.PI)+')');}}
+ directory.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)figure.hidden=true;sync();};
+ map.onclick=()=>{figure.hidden=!figure.hidden;if(!figure.hidden)panel.hidden=true;sync();};
+ hide.onclick=()=>{minimal=!minimal;screen.classList.toggle('expo-hud-minimal',minimal);panel.hidden=figure.hidden=true;sync();};
+ section.onchange=()=>{if(+section.value<0)return;window.BergerExpo.complex(+section.value);sync();};
+ hall.onchange=()=>{if(+hall.value<0)return;window.BergerExpo.enter(+hall.value);panel.hidden=true;sync();document.querySelector('#expoWebgl:not([hidden]) canvas,#tourCanvas:not([hidden])')?.focus({preventScroll:true});};
+ window.addEventListener('berger-expo-render',sync);document.addEventListener('click',e=>{if(e.target.closest('[data-lang]'))sync();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidden=true;figure.hidden=true;sync();}});sync();
+})();
+
 </script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script><script type="module" src="assets/expo-immersive.js?v=9"></script></body></html>
