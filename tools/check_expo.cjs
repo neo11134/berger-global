@@ -298,19 +298,19 @@ assert.equal(await gl.evaluate(()=>window.BergerExpo.snapshot().grand),true);
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-exterior.png')});
 await gl.locator('#expoExterior').click();
 assert.equal(await gl.locator('#expoExterior').getAttribute('aria-pressed'),'false');
-// Explicit high profile smoke test. Block optional external assets for deterministic rendering.
-await gl.route('https://berger-global.com/assets/models/**',r=>r.abort());await gl.route('https://models.vinish.dev/**',r=>r.abort());await gl.route('https://vinish-models.pages.dev/**',r=>r.abort());await gl.route('https://dl.polyhaven.org/**',r=>r.abort());
-await gl.locator('#expoQuality').selectOption('high');
-await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
-await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:60000});
-await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-cinematic.png'),timeout:60000});
-// Verify the actual hosted sedan, not just the fallback, in the premium showroom.
-await gl.unroute('https://berger-global.com/assets/models/**');
+// Verify hosted characters and car while keeping external furnishings deterministic.
+await gl.route('https://models.vinish.dev/**',r=>r.abort());await gl.route('https://vinish-models.pages.dev/**',r=>r.abort());await gl.route('https://dl.polyhaven.org/**',r=>r.abort());
 await gl.route('https://berger-global.com/assets/models/**',async route=>{
- if(!route.request().url().endsWith('/executive-sedan.glb'))return route.abort();
+ if(!/\/(executive-sedan|businessman-with-briefcase|businesswoman-with-tablet)\.glb$/.test(route.request().url()))return route.abort();
  const response=await route.fetch({timeout:20000});assert.equal(response.ok(),true);
  await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
 });
+await gl.locator('#expoGrand').click();
+await gl.locator('#expoQuality').selectOption('high');
+await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
+await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:90000});
+await gl.waitForFunction(()=>Number(document.querySelector('#expoWebgl canvas')?.dataset.characterModels)>=12,{},{timeout:120000});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-cinematic.png'),timeout:60000});
 await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.carModel==='detailed',{},{timeout:90000});
