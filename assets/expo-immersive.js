@@ -872,7 +872,7 @@ function lobby(snap){const M=materials;
  contactShadow(desk,z,1.45,w+.28,g);
  if(quality.value!=='low'){const ribs=[];for(let n=0;n<Math.floor((w-.85)/.065);n++)ribs.push([desk-side*.464,.57,z-(w-.85)/2+n*.065]);detailInstances(.015,.72,.018,ribs,M.gold,g);}
 
- const deskParts=g.children.slice(deskStart).filter(o=>o.position.y>.06);const deskModel=group(desk,0,z,g);deskModel.rotation.y=rot;upgradeFurnishing('reception',deskModel,w-.20,1.14,.96,0,deskParts);
+ const deskParts=g.children.slice(deskStart).filter(o=>o.isInstancedMesh||o.position.y>.06);const deskModel=group(desk,0,z,g);deskModel.rotation.y=rot;upgradeFurnishing('reception',deskModel,w-.20,1.14,.96,0,deskParts);
  receptionLettering('BERGER GLOBAL',w-.46,.47,desk-side*.477,.73,z,rot,g,target,'#f5e7cc');
  const click=box(.10,1.02,w-.22,desk-side*.47,.55,z,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);click.userData.target=target;hitTargets.push(click);
  const staff=person(side*5.65,z,rot,g,0x263e50);staff.scale.setScalar(.95);animated.push({type:'person',object:staff,base:rot});professionalUpgrade(j%2?'consultant':'executive',staff,1.85,1.76,1.0,0,true);
