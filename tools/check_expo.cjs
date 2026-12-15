@@ -190,6 +190,7 @@ await gl.keyboard.down('w');await gl.waitForFunction(()=>window.BergerExpo.snaps
 assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});// Automotive demo: select the existing concept-car booth and exercise accessible controls.
 await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();
 await gl.locator('#expoCarDoors').waitFor({state:'visible',timeout:15000});
+await gl.waitForFunction(()=>document.querySelector('#expoCarDoors')?.getAttribute('aria-pressed')==='false',{},{timeout:15000});
 assert.equal(await gl.locator('#expoCarDoors').getAttribute('aria-pressed'),'false');
 await gl.locator('#expoCarDoors').click();
 assert.equal(await gl.locator('#expoCarDoors').getAttribute('aria-pressed'),'true');
