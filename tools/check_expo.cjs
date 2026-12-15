@@ -2,10 +2,11 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const http=require('node:http'),fs=require('node:fs');
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/expo.html'?'expo.html':/^\/assets\/sector-\d+\.webp$/.test(u.pathname)||u.pathname==='/assets/earth.webp'?u.pathname.slice(1):null;if(!p){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':'image/webp');res.end(data);});});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/expo.html';const browser=await chromium.launch({headless:true});
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/expo.html'?'expo.html':u.pathname==='/assets/expo-immersive.js'?'assets/expo-immersive.js':/^\/assets\/sector-\d+\.webp$/.test(u.pathname)||u.pathname==='/assets/earth.webp'?u.pathname.slice(1):null;if(!p){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript; charset=utf-8':'image/webp');res.end(data);});});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/expo.html';const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/assets/expo-immersive.js*',r=>r.abort()); // Explicitly exercise the standard fallback first.
 await page.goto(url);
 const output=path.resolve('expo-preview');require('node:fs').mkdirSync(output,{recursive:true});
 await page.evaluate(()=>document.fonts.ready);
@@ -87,7 +88,7 @@ await page.locator('#marketCompareClear').click();
 await page.locator('#marketOnly').uncheck();
 await page.locator('#marketHall').selectOption('-1');
 
-assert.equal(await page.locator('#liveAgenda button').count(),6);
+assert.equal(await page.locator('#liveAgenda button').count(),await page.evaluate(()=>liveAgendaData.length));
 await page.locator('#liveFilter').selectOption('3');
 assert.equal(await page.locator('#liveAgenda button').count(),1);
 await page.locator('[data-live-mode="2"]').click();
@@ -133,13 +134,14 @@ await page.waitForTimeout(100);
 assert.ok(await page.evaluate(()=>{const c=document.querySelector('#studioCanvas');return c.width>=300&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v>0);}));
 
 assert.equal(await page.locator('#tourHall').inputValue(),'-1');
-assert.equal(await page.locator('#tourBooths button').count(),6);
+assert.equal(await page.locator('#tourBooths button').count(),await page.evaluate(()=>window.BergerExpo.snapshot().entries.length));
+assert.equal(await page.evaluate(()=>halls.length),75);
 assert.equal(await page.locator('#tourCatalog button').count(),24);
 await page.locator('#tourCatalogSearch').fill('AGV');
 assert.equal(await page.locator('#tourCatalog button').count(),1);
 await page.locator('#tourCatalogSearch').fill('');
-await page.locator('#tourBooths button').nth(1).click();
-assert.equal(await page.locator('#tourHall').inputValue(),'1');
+const portal=page.locator('#tourBooths button[data-portal]').nth(1);const portalId=await portal.getAttribute('data-portal');await portal.click();
+assert.equal(await page.locator('#tourHall').inputValue(),portalId);
 await page.locator('#tourLobby').click();
 assert.equal(await page.locator('#tourHall').inputValue(),'-1');
 await page.locator('#tourHall').selectOption('3');
@@ -177,4 +179,12 @@ await page.waitForTimeout(300);
 assert.ok(await page.evaluate(()=>{const c=document.querySelector('#tourCanvas');return c.width>300&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v>0);}));
 assert.deepEqual(errors,[]);
 await page.close();}
-console.log('EXPO 3D desktop/mobile interaction checks passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
+console.log('EXPO standard desktop/mobile interaction checks passed');
+// Actual WebGL smoke test, with pinned Three.js served from local npm files.
+const gl=await browser.newPage({viewport:{width:1280,height:800}});const glErrors=[];gl.on('pageerror',e=>glErrors.push(e.message));
+await gl.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**',async route=>{const relative=new URL(route.request().url()).pathname.split('/three@0.169.0/')[1];const root=path.resolve('node_modules/three');const file=path.resolve(root,relative);if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();await route.fulfill({path:file,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});});
+await gl.goto(url);await gl.locator('#virtualTour').scrollIntoViewIfNeeded();await gl.waitForFunction(()=>!document.querySelector('#expoWebgl').hidden&&!!document.querySelector('#expoWebgl canvas'),{},{timeout:20000});
+await gl.locator('#tourHall').selectOption('0');await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();await gl.waitForTimeout(500);await gl.locator('#expoWebgl canvas').focus();
+await gl.keyboard.down('d');await gl.waitForFunction(()=>window.BergerExpo.snapshot().pose.x<-.12,{},{timeout:8000});await gl.keyboard.up('d');
+await gl.keyboard.down('w');await gl.waitForFunction(()=>window.BergerExpo.snapshot().pose.z>1.8,{},{timeout:8000});await gl.keyboard.up('w');
+assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement smoke test passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
