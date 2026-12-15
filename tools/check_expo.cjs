@@ -187,4 +187,17 @@ await gl.goto(url);await gl.locator('#virtualTour').scrollIntoViewIfNeeded();awa
 await gl.locator('#tourHall').selectOption('0');await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();await gl.waitForTimeout(500);await gl.locator('#expoWebgl canvas').focus();
 await gl.keyboard.down('d');await gl.waitForFunction(()=>window.BergerExpo.snapshot().pose.x<-.12,{},{timeout:8000});await gl.keyboard.up('d');
 await gl.keyboard.down('w');await gl.waitForFunction(()=>window.BergerExpo.snapshot().pose.z>1.8,{},{timeout:8000});await gl.keyboard.up('w');
-assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement smoke test passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
+assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});// Automotive demo: select the existing concept-car booth and exercise accessible controls.
+await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();
+await gl.locator('#expoCarDoors').waitFor({state:'visible',timeout:15000});
+assert.equal(await gl.locator('#expoCarDoors').getAttribute('aria-pressed'),'false');
+await gl.locator('#expoCarDoors').click();
+assert.equal(await gl.locator('#expoCarDoors').getAttribute('aria-pressed'),'true');
+await gl.locator('#expoCarLights').click();
+assert.equal(await gl.locator('#expoCarLights').getAttribute('aria-pressed'),'false');
+await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
+await gl.waitForTimeout(1000);
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-car.png')});
+await gl.locator('#tourHall').selectOption('0');
+await gl.locator('#expoCarDoors').waitFor({state:'hidden',timeout:15000});
+assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement and vehicle controls smoke test passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
