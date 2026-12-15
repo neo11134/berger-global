@@ -509,8 +509,7 @@ function modularBuilding(g){
  for(const x of [-.78,.78]){box(.14,.08,.23,x,.37,-1.16,M.stone,g);sphere(.12,x,.50,-1.16,M.green,g);}
 }
 function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup,hero=h===1&&b===1;
- if(hero){const base=cyl(2.35,2.35,.17,0,.08,0,M.black,g,64);base.scale.x=.64;const top=cyl(2.36,2.36,.025,0,.18,0,M.metal,g,64);top.scale.x=.64;const glow=cyl(2.36,2.36,.035,0,.015,0,M.light,g,64);glow.scale.x=.64; // rim below platform; counted with base below
- base.add(glow);glow.position.y=-.065;glow.scale.x=1;
+ if(hero){const base=cyl(2.35,2.35,.17,0,.08,0,M.black,g,64);base.scale.x=.70;const top=cyl(2.36,2.36,.025,0,.18,0,M.metal,g,64);top.scale.x=.70;const glow=cyl(2.37,2.37,.035,0,.015,0,M.light,g,64);base.add(glow);glow.position.y=-.065;
  }else{box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);}
  const stand=(label)=>{box(1.37,1.24,.55,0,.8,.08,M.white,g);box(1.4,.075,.6,0,1.46,.08,M.metal,g);sign(label,L('Демонстрационная концепция','Concept exhibit','概念展品'),1.2,.64,0,1.02,-.21,Math.PI,g,null,'light');};
  const vehicle=()=>conceptCar(g,h,b);
@@ -606,7 +605,8 @@ function expoDisplayTexture(snap,b,page){
  const image=fit?.media?.[page===0?'Logo':'Photo']?.img;
  const hasImage=!!(image?.naturalWidth&&image?.naturalHeight),available=hasImage?w*.61-80:w-150;
  if(hasImage){const W=w*.30,H=h*.63,k=Math.min(W/image.naturalWidth,H/image.naturalHeight);const dw=image.naturalWidth*k,dh=image.naturalHeight*k;c.fillStyle='#f2f4f4';c.fillRect(w*.65, h*.20,W,H);c.drawImage(image,w*.65+(W-dw)/2,h*.20+(H-dh)/2,dw,dh);}
- c.fillStyle='#f7f5ef';let title=fit?.brand||(page===0?snap.title:snap.products[b]),size=66;while(size>22){c.font='600 '+size+'px Arial';if(c.measureText(title).width<available)break;size-=2;}c.fillText(title,66,h*.49,available);
+ if(snap.hall===1&&!hasImage){c.save();c.translate(w*.76,h*.63);c.strokeStyle='rgba(121,198,246,.38)';c.lineWidth=4;c.beginPath();c.moveTo(-145,35);c.quadraticCurveTo(-146,-9,-82,-14);c.quadraticCurveTo(-25,-75,43,-50);c.lineTo(99,-13);c.quadraticCurveTo(149,-3,145,35);c.lineTo(-145,35);c.stroke();for(const x of [-86,86]){c.beginPath();c.arc(x,35,23,0,Math.PI*2);c.stroke();}c.restore();}
+ c.fillStyle='#f7f5ef';let title=fit?.brand||(page===0&&snap.hall!==1?snap.title:snap.products[b]),size=66;while(size>22){c.font='600 '+size+'px Arial';if(c.measureText(title).width<available)break;size-=2;}c.fillText(title,66,h*.49,available);
  c.fillStyle=accent;c.font='600 23px Arial';c.fillText(fit?L('ЛОКАЛЬНАЯ ПРИМЕРКА','LOCAL FITTING','本地预览'):subtitle,68,h*.68);
  c.fillStyle='#d2e0e6';c.font='21px Arial';c.fillText(L('Каталог · информация · запрос предложения','Catalogue · information · request quotation','目录 · 信息 · 询价'),68,h*.84);
  c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(11,11,w-22,h-22);
@@ -826,7 +826,7 @@ function outdoorPlaza(){
  const entry=box(4.2,2.6,.08,0,1.3,22.91,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),world,false);entry.userData.target={type:'exteriorEntrance'};hitTargets.push(entry);
 }
 function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {if(snap.hall===1)autoArchitecture();else{architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);}if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)(snap.hall===1?autoBooth:booth)(snap,b);if(snap.hall!==1)sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
- sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
+ sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');renderer.domElement.dataset.layout=snap.hall===1&&!exterior?'premium-auto':exterior?'exterior':snap.grand?'atrium':'standard';renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
 }
 // Optional cinematic post-processing: high-quality profile, with direct WebGL fallback.
 let fxModules=null,fxLoading=null,fx=null,fxFailed=false,fxSlow=0,fxLast=0,fxStarted=0;
@@ -873,7 +873,7 @@ function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let 
  let target,look;
  if(viewMode==='guide'){guideClock+=dt;const pose=guidePose(guideClock);target=new T.Vector3(pose.x,1.67,pose.z);look=new T.Vector3(pose.x+Math.sin(pose.yaw)*8,1.70,pose.z+Math.cos(pose.yaw)*8);if(ts-guideLastUpdate>100||pose.done){bridge.guidePose(pose);guideLastUpdate=ts;}if(pose.done){viewMode='walk';view.value='walk';}}
  else if(viewMode==='overview'){target=new T.Vector3(0,exterior?12:s.hall===-1?6.6:4.8,1.0);look=new T.Vector3(0,exterior?2.8:.7,17);}
- else if(viewMode==='presentation'&&s.booth>=0){const p=approachPose(s.booth);target=new T.Vector3(p.x,1.67,p.z);look=new T.Vector3(s.booth%2===0?-5:5,1.32,(s.booth<2?7:17)-.30);}
+ else if(viewMode==='presentation'&&s.booth>=0){const p=approachPose(s.booth);if(s.hall===1){const side=s.booth%2===0?-1:1,z=s.booth<2?7:17;target=new T.Vector3(side*.85,1.70,z-2.0);look=new T.Vector3(side*4.85,1.23,z);}else{target=new T.Vector3(p.x,1.67,p.z);look=new T.Vector3(s.booth%2===0?-5:5,1.32,(s.booth<2?7:17)-.30);}}
  else {const p=walkPose||s.pose;const movement=Math.hypot(walkVelocity,strafeVelocity);audioWalk(movement);walkTick+=dt*movement*7.2;const bob=motion.checked&&!reduced()?Math.sin(walkTick)*Math.min(.024,movement*.012):0;target=new T.Vector3(p.x,1.67+bob,p.z);look=new T.Vector3(target.x+Math.sin(p.yaw)*Math.cos(pitch)*8,target.y+Math.sin(pitch)*8,target.z+Math.cos(p.yaw)*Math.cos(pitch)*8);}
  camera.position.lerp(target,reduced()?1:1-Math.exp(-dt*12));if(camera.position.distanceTo(target)>10)camera.position.copy(target);const q=new T.Quaternion(),m=new T.Matrix4();m.lookAt(camera.position,look,camera.up);q.setFromRotationMatrix(m);camera.quaternion.slerp(q,reduced()?1:1-Math.exp(-dt*15));const fov=63/(s.pose.zoom||1);if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix();}
  renderCinema(dt,ts);
