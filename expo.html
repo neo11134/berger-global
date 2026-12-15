@@ -694,4 +694,35 @@ for(const [k,v] of Object.entries({complexFilter:['Выставочный ком
 function fillDialog(){$('#dialogNum').textContent='PAVILION '+String(selected+1).padStart(2,'0');$('#dialogTitle').textContent=hallName(selected);$('#dialogText').textContent=halls[selected].desc[idx()]}
 function apply(role,sector,plan){$('#role').value=String(role);if(sector!==undefined)$('#sector').value=String(sector);if(plan!==undefined)$('[name=message]').value=planNames[plan];$('#apply').scrollIntoView();}
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.lang){lang=b.dataset.lang;render()}if(b.dataset.hall!==undefined){selected=+b.dataset.hall;fillDialog();$('#hallDialog').showModal()}if(b.dataset.plan!==undefined)apply(0,undefined,+b.dataset.plan);});$('#search').addEventListener('input',filter);$('.close').onclick=()=>$('#hallDialog').close();$('#hallApply').onclick=()=>{$('#hallDialog').close();apply(0,selected)};$('#buyerBtn').onclick=()=>apply(1);$('#application').onsubmit=e=>{e.preventDefault();analyticsEvent('draft',Number($('#sector').value));const d=Object.fromEntries(new FormData(e.target));d.role=t('roles')[+d.role];d.sector=hallName(+d.sector);const body=[t('role')+': '+d.role,t('sector')+': '+d.sector,t('company')+': '+d.company,t('country')+': '+d.country,t('email')+': '+d.email,t('message')+': '+d.message].join('\n');$('#mailDraft').value=body;$('#mailFallback').classList.remove('hidden');$('#copyStatus').textContent='';$('#formStatus').textContent=t('saved');location.href='mailto:berger_group@bk.ru?subject='+encodeURIComponent('BERGER GLOBAL EXPO — '+d.role)+'&body='+encodeURIComponent(body)};$('#copyDraft').onclick=async()=>{const draft=$('#mailDraft');try{await navigator.clipboard.writeText(draft.value);$('#copyStatus').textContent={ru:'Текст скопирован',en:'Text copied',zh:'文本已复制'}[lang]}catch(e){draft.focus();draft.select();$('#copyStatus').textContent={ru:'Выделите и скопируйте текст вручную',en:'Select and copy the text manually',zh:'请手动选择并复制文本'}[lang]}};render();
+
+/* On-screen navigation: shared by WebGL and the lightweight tour. */
+(()=>{
+ const screen=document.querySelector('#tourShell .tour-view'),shell=document.getElementById('tourShell');
+ if(!screen||!shell||document.getElementById('expoHud'))return;
+ const style=document.createElement('style');style.textContent=`
+ #expoHud{position:absolute;inset:0;z-index:4;pointer-events:none}
+ #expoHud button{pointer-events:auto;touch-action:none;user-select:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:8px 11px;border:1px solid #e8d2ae90;border-radius:8px;background:#102a43df;color:#fff;font:600 13px Arial,sans-serif;box-shadow:0 2px 8px #0003;cursor:pointer}
+ #expoHud button:hover,#expoHud button:focus-visible,#expoHud button:active{background:#dfc59c;color:#142635;outline:2px solid #f4e3bf;outline-offset:1px}
+ #expoHud .hud-top{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+ #expoHud .hud-pad{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(3,46px);gap:5px}
+ #expoHud .hud-pad button{padding:0;font-size:23px}
+ #expoHud .hud-pad button:last-child{grid-column:2}
+ #expoHud .hud-icon{font-size:20px;line-height:1}
+ #expoJoystick{display:block;z-index:5;cursor:grab}
+ #expoJoystick:active{cursor:grabbing}
+ #tourShell .tour-screen-info:not(.hidden){bottom:116px;max-height:calc(100% - 174px);z-index:5}
+ @media(max-width:600px){#expoHud .hud-label{display:none}#expoHud .hud-top{top:7px;right:7px;gap:4px}#expoHud .hud-top button{padding:6px;min-width:42px;min-height:42px}#expoHud .hud-pad{right:10px;bottom:10px;grid-template-columns:repeat(3,44px);gap:4px}#expoJoystick{left:10px;bottom:10px;width:86px;height:86px}#tourShell .tour-mark{left:8px;top:12px;font-size:10px;padding:5px 7px}}
+ `;document.head.append(style);
+ const hud=document.createElement('div');hud.id='expoHud';hud.setAttribute('role','group');
+ const top=document.createElement('div'),pad=document.createElement('div');top.className='hud-top';pad.className='hud-pad';hud.append(top,pad);screen.append(hud);
+ const defs=[['home','⌂',['Атриум','Atrium','中央大厅']],['reset','↺',['Ко входу','Reset position','返回入口']],['full','⛶',['На весь экран','Full screen','全屏']],['left','↶',['Повернуть налево','Turn left','左转']],['forward','↑',['Вперёд','Forward','前进']],['right','↷',['Повернуть направо','Turn right','右转']],['back','↓',['Назад','Back','后退']]];
+ const buttons=new Map();let timer=null,repeat=null,held=null;
+ const stop=()=>{clearTimeout(timer);clearInterval(repeat);timer=repeat=null;held=null;};
+ const focusScene=()=>{const c=document.querySelector('#expoWebgl:not([hidden]) canvas')||document.getElementById('tourCanvas');c?.focus({preventScroll:true});};
+ const act=key=>{if(key==='home'){document.getElementById('expoGrand').click();focusScene();}else if(key==='full'){document.getElementById('tourFull').click();screen.scrollIntoView({block:'nearest'});sync();focusScene();}else{document.querySelector('.tour-buttons [data-tour-move="'+key+'"]')?.click();}};
+ function sync(){const i=['ru','en','zh'].indexOf(lang);hud.setAttribute('aria-label',['Управление выставкой','Exhibition controls','展览控制'][i]||'Exhibition controls');for(const [key,icon,names] of defs){const b=buttons.get(key);let name=names[i]||names[1];if(key==='full'&&shell.classList.contains('tour-expanded'))name=['Свернуть','Exit full screen','退出全屏'][i]||'Exit full screen';b.title=name;b.setAttribute('aria-label',name);const label=b.querySelector('.hud-label');if(label&&label.textContent!==name)label.textContent=name;}}
+ for(const [key,icon,names] of defs){const b=document.createElement('button');b.type='button';b.dataset.hud=key;const glyph=document.createElement('span');glyph.className='hud-icon';glyph.textContent=icon;glyph.setAttribute('aria-hidden','true');b.append(glyph);const utility=['home','reset','full'].includes(key);if(utility){const l=document.createElement('span');l.className='hud-label';b.append(l);top.append(b);b.onclick=()=>act(key);}else{pad.append(b);b.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();stop();held=e.pointerId;b.setPointerCapture(e.pointerId);act(key);timer=setTimeout(()=>{if(held===e.pointerId)repeat=setInterval(()=>act(key),380);},380);});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,stop);b.addEventListener('click',e=>{if(e.detail===0)act(key);});}buttons.set(key,b);}
+ window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop);window.addEventListener('berger-expo-render',sync);document.addEventListener('click',e=>{if(e.target.closest('[data-lang],#tourFull'))sync();});document.addEventListener('keydown',e=>{if(e.key==='Escape')sync();});sync();
+})();
+
 </script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script><script type="module" src="assets/expo-immersive.js?v=16.1"></script></body></html>
