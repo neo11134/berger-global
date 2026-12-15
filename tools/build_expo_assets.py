@@ -62,6 +62,6 @@ def desk():
 report=[normalize('plant','potted_plant_02'),normalize('chair','modern_arm_chair_01'),normalize('table','modern_coffee_table_01'),desk()]
 for key in ['marble','leather']:
     for p in (SRC/key).glob('*.jpg'):shutil.copy2(p,OUT/(key+'-'+p.name))
-(OUT/'LICENSE.txt').write_text('Poly Haven CC0 assets: White Marble, Leather White, Potted Plant 02, Modern Arm Chair 01, Modern Coffee Table 01. https://polyhaven.com/license\nBERGER GLOBAL EXPO reception geometry: original project asset; incorporates CC0 marble.\n')
+(OUT/'LICENSE.txt').write_text('Poly Haven CC0 assets: Marble 01, Leather White, Potted Plant 02, Modern Arm Chair 01, Modern Coffee Table 01. https://polyhaven.com/license\nBERGER GLOBAL EXPO reception geometry: original project asset; incorporates CC0 marble.\n')
 (OUT/'manifest.json').write_text(json.dumps(report,indent=2))
 print(json.dumps(report,indent=2))
