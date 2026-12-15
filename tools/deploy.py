@@ -13,6 +13,7 @@ import fcntl
 URL = "https://codeload.github.com/neo11134/berger-global/zip/refs/heads/main"
 EXPECTED = {"index.html", "expo.html", "robots.txt", "sitemap.xml",
             "assets/style.css", "assets/site.js", "assets/data.js",
+            "assets/expo-immersive.js",
             "assets/logo.svg", "assets/favicon.svg", "assets/earth.webp",
             "assets/founder.webp"}
 EXPECTED |= {"assets/sector-%s.webp" % i for i in range(16)}
