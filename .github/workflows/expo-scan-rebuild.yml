@@ -8,6 +8,9 @@ on:
       - 'scripts/expo_import_car_scan.py'
       - '.github/workflows/expo-scan-rebuild.yml'
   workflow_dispatch:
+concurrency:
+  group: expo-photographic-assets-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -17,6 +20,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: python -m py_compile scripts/expo_scan_materials.py scripts/expo_import_scans.py scripts/expo_import_car_scan.py
       - run: node --input-type=module --check < assets/expo-immersive.js
       - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
@@ -70,7 +75,9 @@ jobs:
             if test -f assets/models/$folder/manifest.json; then git add assets/models/$folder/; fi
           done
           if ! git diff --cached --quiet; then
-            git commit -m "Import verified textured scans for v39 visual review"
+            git commit -m "Import verified textured scans for v40 visual review"
+            git fetch origin expo-v40-reception-led
+            git rebase origin/expo-v40-reception-led
             git push origin HEAD:expo-v40-reception-led
           fi
       - name: Require both conversions before release
