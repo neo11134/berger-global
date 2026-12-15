@@ -1,0 +1,59 @@
+name: EXPO entrance regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/expo-immersive.js'
+      - '.github/workflows/expo-entrance-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  entrance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        run: node --input-type=module --check < assets/expo-immersive.js
+      - name: Exercise actual door sensor implementation
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const source=fs.readFileSync('assets/expo-immersive.js','utf8');
+          const sensor=source.split('\n').find(line=>line.startsWith('function tickEntranceSensor('));
+          assert.ok(sensor, 'Door sensor implementation exists');
+          const ctx=vm.createContext({
+            entranceSensor:null, viewMode:'walk', motion:{checked:true},
+            reduced:()=>false, renderer:{domElement:{dataset:{}}}
+          });
+          vm.runInContext(sensor,ctx);
+          for(const [z,start,travel] of [[.08,.65,1.28],[23.02,.52,1.02]]){
+            const doors=[-1,1].map(direction=>({direction,start:direction*start,distance:travel,panel:{position:{x:direction*start}}}));
+            ctx.entranceSensor={doors,z,open:false,amount:0};
+            const tick=(x,at,n=40)=>{for(let i=0;i<n;i++)ctx.tickEntranceSensor({x,z:at},.05)};
+            const sign=z<1?1:-1;
+            tick(0,z+sign*5);
+            assert.equal(ctx.renderer.domElement.dataset.entranceDoorState,'closed');
+            tick(0,z+sign*2,1);
+            assert.ok(ctx.entranceSensor.amount>0&&ctx.entranceSensor.amount<1);
+            tick(0,z+sign*2);
+            assert.equal(ctx.renderer.domElement.dataset.entranceDoorState,'open');
+            for(const d of doors)assert.ok(Math.abs(d.panel.position.x-(d.start+d.direction*travel))<.01);
+            tick(0,z+sign*3.5);
+            assert.equal(ctx.renderer.domElement.dataset.entranceDoorState,'open');
+            tick(0,z+sign*4.2);
+            assert.equal(ctx.renderer.domElement.dataset.entranceDoorState,'closed');
+            tick(2.6,z+sign*2);
+            assert.equal(ctx.renderer.domElement.dataset.entranceDoorState,'closed');
+            ctx.viewMode='overview';tick(0,z+sign*2);
+            assert.equal(ctx.renderer.domElement.dataset.entranceDoorState,'closed');
+            ctx.viewMode='walk';ctx.motion.checked=false;tick(0,z+sign*2,1);
+            assert.equal(ctx.entranceSensor.amount,1);
+            tick(0,z+sign*5,1);
+            assert.equal(ctx.entranceSensor.amount,0);
+            ctx.motion.checked=true;
+          }
+          console.log('Both entrances: approach, animation, hysteresis, departure and reduced animation passed.');
+          JS
