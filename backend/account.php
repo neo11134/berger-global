@@ -57,7 +57,10 @@ try{
     CREATE UNIQUE INDEX IF NOT EXISTS expo_control_owner ON expo_control_places(user_id) WHERE state IN ('reserved','confirmed');
     CREATE TABLE IF NOT EXISTS expo_control_cash(id TEXT PRIMARY KEY,place_id TEXT NOT NULL REFERENCES expo_control_places(id),kind TEXT NOT NULL,amount_minor INTEGER NOT NULL,reference TEXT NOT NULL UNIQUE,day TEXT NOT NULL,created INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS expo_control_cash_place ON expo_control_cash(place_id);
-    CREATE TABLE IF NOT EXISTS expo_control_events(id TEXT PRIMARY KEY,title TEXT NOT NULL,hall INTEGER NOT NULL,day TEXT NOT NULL,clock TEXT NOT NULL,duration INTEGER NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL)");
+    CREATE TABLE IF NOT EXISTS expo_control_events(id TEXT PRIMARY KEY,title TEXT NOT NULL,hall INTEGER NOT NULL,day TEXT NOT NULL,clock TEXT NOT NULL,duration INTEGER NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS media_editorial(id TEXT PRIMARY KEY,title TEXT NOT NULL,body TEXT NOT NULL,category TEXT NOT NULL,kind TEXT NOT NULL,language TEXT NOT NULL,link TEXT NOT NULL DEFAULT '',credit TEXT NOT NULL DEFAULT '',ad_label TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT 'draft',version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,published INTEGER);
+    CREATE INDEX IF NOT EXISTS media_editorial_state ON media_editorial(state,published);
+    CREATE TABLE IF NOT EXISTS media_editorial_photo(article_id TEXT PRIMARY KEY REFERENCES media_editorial(id),data BLOB NOT NULL,bytes INTEGER NOT NULL)");
 
 }catch(Throwable $x){fail(503,'Account service temporarily unavailable');}
 function query(string $sql,array $args=[]): PDOStatement {global $db;$s=$db->prepare($sql);$s->execute($args);return $s;}
@@ -485,6 +488,92 @@ function expoControlDispatch(string $action,array $raw,string $actor): void {
     }
 }
 
+
+const MEDIA_CATEGORIES=['ai'=>'ИИ','robotics'=>'Робототехника','automotive'=>'Автомобили','medical'=>'Медицина и стоматология','architecture'=>'Архитектура','interiors'=>'Мебель и интерьер','engineering'=>'Инженерия','trade'=>'Мировая торговля','investment'=>'Экономика и инвестиции','expo'=>'Выставки','berger'=>'BERGER GROUP'];
+const MEDIA_KINDS=['article'=>'Статья','news'=>'Новости BERGER','interview'=>'Интервью','partner'=>'Партнёрский материал','advert'=>'Рекламный материал'];
+const MEDIA_STATES=['draft'=>'Черновик','review'=>'На проверке','published'=>'Разрешено к публикации','archived'=>'Снято с публикации'];
+function mediaEditorialLink(array $raw): string {
+    $url=tradeText($raw,'link',1000);
+    if($url==='')return '';
+    $parts=parse_url($url);
+    if(!filter_var($url,FILTER_VALIDATE_URL)||!is_array($parts)||($parts['scheme']??'')!=='https'||empty($parts['host'])||isset($parts['user'])||isset($parts['pass'])||isset($parts['port'])&&$parts['port']!==443)throw new InvalidArgumentException('HTTPS link required');
+    return $url;
+}
+function mediaEditorialSave(array $raw,string $actor): string {
+    global $db;
+    $title=tradeText($raw,'title',360,true);$body=tradeText($raw,'body',24000,true);
+    $cat=tradeText($raw,'category',20,true);$kind=tradeText($raw,'kind',20,true);$lang=tradeText($raw,'language',2,true);
+    $link=mediaEditorialLink($raw);$credit=tradeText($raw,'credit',400);$ad=tradeText($raw,'ad_label',400);
+    if(!isset(MEDIA_CATEGORIES[$cat],MEDIA_KINDS[$kind])||!in_array($lang,['ru','en','zh'],true))throw new InvalidArgumentException('Invalid category, type or language');
+    $id=tradeText($raw,'id',32);$now=time();
+    $db->beginTransaction();try{
+      if($id===''){
+        $id=bin2hex(random_bytes(16));
+        query("INSERT INTO media_editorial(id,title,body,category,kind,language,link,credit,ad_label,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[$id,$title,$body,$cat,$kind,$lang,$link,$credit,$ad,$now,$now]);
+      }else{
+        $version=expoControlInt($raw,'version',1,2147483647);
+        if(!preg_match('/^[a-f0-9]{32}$/D',$id)||query("UPDATE media_editorial SET title=?,body=?,category=?,kind=?,language=?,link=?,credit=?,ad_label=?,version=version+1,updated=? WHERE id=? AND version=? AND state='draft'",[$title,$body,$cat,$kind,$lang,$link,$credit,$ad,$now,$id,$version])->rowCount()!==1)throw new InvalidArgumentException('Draft required or stale version');
+      }
+      audit($actor,'media:save',$id);$db->commit();return $id;
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function mediaEditorialState(array $raw,string $actor): void {
+    global $db;
+    $id=expoControlId($raw);$version=expoControlInt($raw,'version',1,2147483647);$state=tradeText($raw,'state',20,true);
+    $allowed=['draft'=>['review','archived'],'review'=>['draft','published','archived'],'published'=>['archived'],'archived'=>['draft']];
+    $db->beginTransaction();try{
+      $r=query('SELECT * FROM media_editorial WHERE id=?',[$id])->fetch();
+      if(!$r||(int)$r['version']!==$version||!in_array($state,$allowed[$r['state']]??[],true))throw new InvalidArgumentException('Invalid editorial transition');
+      if($state==='published'){
+        if(($raw['rights']??'')!=='1'||($raw['checked']??'')!=='1')throw new InvalidArgumentException('Rights and review confirmation required');
+        if(in_array($r['kind'],['partner','advert'],true)&&trim($r['ad_label'])==='')throw new InvalidArgumentException('Sponsor disclosure required');
+        if(query('SELECT 1 FROM media_editorial_photo WHERE article_id=?',[$id])->fetchColumn()&&trim($r['credit'])==='')throw new InvalidArgumentException('Photo attribution required');
+      }
+      if(query('UPDATE media_editorial SET state=?,version=version+1,updated=?,published=? WHERE id=? AND version=?',[$state,time(),$state==='published'?time():null,$id,$version])->rowCount()!==1)throw new InvalidArgumentException('Stale editorial record');
+      audit($actor,'media:'.$state,$id);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function mediaEditorialPhoto(array $raw,string $bytes,string $actor): void {
+    global $db;
+    $id=expoControlId($raw);$version=expoControlInt($raw,'version',1,2147483647);
+    if(strlen($bytes)<12||strlen($bytes)>4194304||!extension_loaded('gd'))throw new InvalidArgumentException('JPEG/PNG and GD required');
+    $info=@getimagesizefromstring($bytes);
+    if(!$info||!in_array($info['mime']??'',['image/jpeg','image/png'],true)||$info[0]<1||$info[1]<1||$info[0]>5000||$info[1]>5000||$info[0]*$info[1]>12000000)throw new InvalidArgumentException('Invalid image');
+    // Re-encode to JPEG, removing original metadata, active content and trailing data.
+    $src=@imagecreatefromstring($bytes);if(!$src)throw new InvalidArgumentException('Invalid image');
+    $scale=min(1,1600/max($info[0],$info[1]));$w=max(1,(int)round($info[0]*$scale));$h=max(1,(int)round($info[1]*$scale));
+    $dst=imagecreatetruecolor($w,$h);if(!$dst){imagedestroy($src);throw new InvalidArgumentException('Image allocation');}
+    imagefill($dst,0,0,imagecolorallocate($dst,255,255,255));imagecopyresampled($dst,$src,0,0,0,0,$w,$h,$info[0],$info[1]);
+    ob_start();$ok=imagejpeg($dst,null,86);$clean=ob_get_clean();imagedestroy($dst);imagedestroy($src);
+    if(!$ok||!is_string($clean)||strlen($clean)>1500000)throw new InvalidArgumentException('Image encode failed');
+    $db->beginTransaction();try{
+      if(query("UPDATE media_editorial SET version=version+1,updated=? WHERE id=? AND version=? AND state='draft'",[time(),$id,$version])->rowCount()!==1)throw new InvalidArgumentException('Draft required or stale version');
+      $s=$db->prepare('INSERT INTO media_editorial_photo(article_id,data,bytes) VALUES(?,?,?) ON CONFLICT(article_id) DO UPDATE SET data=excluded.data,bytes=excluded.bytes');
+      $s->bindValue(1,$id);$s->bindValue(2,$clean,PDO::PARAM_LOB);$s->bindValue(3,strlen($clean),PDO::PARAM_INT);$s->execute();
+      audit($actor,'media:photo',$id);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function mediaEditorialRemovePhoto(array $raw,string $actor): void {
+    global $db;
+    $id=expoControlId($raw);$version=expoControlInt($raw,'version',1,2147483647);
+    $db->beginTransaction();try{
+      if(query("UPDATE media_editorial SET version=version+1,updated=? WHERE id=? AND version=? AND state='draft'",[time(),$id,$version])->rowCount()!==1)throw new InvalidArgumentException('Draft required or stale version');
+      query('DELETE FROM media_editorial_photo WHERE article_id=?',[$id]);audit($actor,'media:photo-remove',$id);$db->commit();
+    }catch(Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+}
+function mediaEditorialFields(array $r): void {
+    ?>
+<label>Заголовок<input name="title" maxlength="180" required value="<?=e($r['title']??'')?>"></label>
+<label>Рубрика<select name="category"><?php foreach(MEDIA_CATEGORIES as $key=>$name):?><option value="<?=e($key)?>" <?=($r['category']??'berger')===$key?'selected':''?>><?=e($name)?></option><?php endforeach;?></select></label>
+<label>Тип материала<select name="kind"><?php foreach(MEDIA_KINDS as $key=>$name):?><option value="<?=e($key)?>" <?=($r['kind']??'article')===$key?'selected':''?>><?=e($name)?></option><?php endforeach;?></select></label>
+<label>Язык оригинала<select name="language"><?php foreach(['ru'=>'Русский','en'=>'English','zh'=>'中文'] as $key=>$name):?><option value="<?=$key?>" <?=($r['language']??'ru')===$key?'selected':''?>><?=e($name)?></option><?php endforeach;?></select></label>
+<label>Текст (обычный текст, без HTML)<textarea name="body" rows="9" maxlength="12000" required><?=e($r['body']??'')?></textarea></label>
+<label>Ссылка на источник или оригинальное интервью / видео (HTTPS, необязательно)<input type="url" name="link" maxlength="1000" value="<?=e($r['link']??'')?>"></label>
+<label>Авторство и права на фото / материал<input name="credit" maxlength="200" value="<?=e($r['credit']??'')?>"></label>
+<label>Рекламодатель, маркировка и идентификатор при необходимости (для рекламы/партнёрского материала)<input name="ad_label" maxlength="200" value="<?=e($r['ad_label']??'')?>"></label>
+<?php
+}
+
 function orderStateLabel(string $state): string {return ['new'=>'Новая','review'=>'На рассмотрении','accepted'=>'Согласована','closed'=>'Закрыта','cancelled'=>'Отменена'][$state]??'Неизвестно';}
 if(PHP_SAPI==='cli'){
     $cmd=$argv[1]??'';
@@ -493,6 +582,28 @@ if(PHP_SAPI==='cli'){
         if(!$uid)fail(400,'Existing customer required');
         try{expoGrant((int)$uid);}catch(InvalidArgumentException $x){fail(400,'Eligible customer required');}
         audit('cli','expo:grant',(string)$uid);echo "Exhibitor access granted\n";exit;
+    }
+    if($cmd==='media-editorial-test'){
+        if(getenv('BERGER_MEDIA_EDITORIAL_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM media_editorial')->fetchColumn()!==0)fail(400,'Disposable editorial database required');
+        $raw=['title'=>'Synthetic editorial','body'=>"Example\nText",'category'=>'ai','kind'=>'advert','language'=>'en','link'=>'https://example.invalid/video'];
+        $id=mediaEditorialSave($raw,'test');
+        try{mediaEditorialState(['id'=>$id,'version'=>'1','state'=>'published','rights'=>'1','checked'=>'1'],'test');exit(1);}catch(InvalidArgumentException $x){}
+        $raw['id']=$id;$raw['version']='1';$raw['ad_label']='Synthetic sponsor';$raw['credit']='Synthetic image';
+        mediaEditorialSave($raw,'test');try{mediaEditorialSave($raw,'test');exit(1);}catch(InvalidArgumentException $x){}
+        $version=2;
+        if(extension_loaded('gd')){
+          $im=imagecreatetruecolor(2,2);ob_start();imagepng($im);$png=ob_get_clean();imagedestroy($im);
+          mediaEditorialPhoto(['id'=>$id,'version'=>'2'],$png,'test');$version++;
+          $jpeg=query('SELECT data FROM media_editorial_photo WHERE article_id=?',[$id])->fetchColumn();if(substr($jpeg,0,2)!=="\xff\xd8")exit(1);
+        }
+        mediaEditorialState(['id'=>$id,'version'=>(string)$version,'state'=>'review'],'test');$version++;
+        try{mediaEditorialState(['id'=>$id,'version'=>(string)$version,'state'=>'published'],'test');exit(1);}catch(InvalidArgumentException $x){}
+        mediaEditorialState(['id'=>$id,'version'=>(string)$version,'state'=>'published','rights'=>'1','checked'=>'1'],'test');$version++;
+        if(query('SELECT state FROM media_editorial WHERE id=?',[$id])->fetchColumn()!=='published')exit(1);
+        $raw['version']=(string)$version;try{mediaEditorialSave($raw,'test');exit(1);}catch(InvalidArgumentException $x){}
+        mediaEditorialState(['id'=>$id,'version'=>(string)$version,'state'=>'archived'],'test');
+        if(query("SELECT COUNT(*) FROM media_editorial WHERE state='published'")->fetchColumn()!=0)exit(1);
+        echo "Editorial lifecycle and approval checks passed\n";exit;
     }
     if($cmd==='expo-control-test'){
         if(getenv('BERGER_EXPO_CONTROL_TEST')!=='1'||(int)query('SELECT COUNT(*) FROM expo_control_places')->fetchColumn()!==0)fail(400,'Disposable EXPO database required');
@@ -677,6 +788,19 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $error='Неверный email или пароль.';
     }elseif($action==='logout'&&$user){
         $_SESSION=[];session_destroy();setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/account.php','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);redirect();
+    }elseif($user&&(int)$user['is_admin']===1&&is_string($action)&&str_starts_with($action,'media_')){
+        try{
+          if($action==='media_save')mediaEditorialSave($_POST,'admin:'.$user['id']);
+          elseif($action==='media_state')mediaEditorialState($_POST,'admin:'.$user['id']);
+          elseif($action==='media_remove_photo')mediaEditorialRemovePhoto($_POST,'admin:'.$user['id']);
+          elseif($action==='media_photo'){
+            $f=$_FILES['photo']??null;
+            if(!is_array($f)||($f['error']??null)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||($f['size']??0)>4194304)throw new InvalidArgumentException('Invalid upload');
+            $bytes=file_get_contents($f['tmp_name'],false,null,0,4194305);if($bytes===false)throw new InvalidArgumentException('Invalid upload');
+            mediaEditorialPhoto($_POST,$bytes,'admin:'.$user['id']);
+          }else throw new InvalidArgumentException('Unknown action');
+        }catch(InvalidArgumentException $x){fail(400,'Invalid or stale editorial record; check fields, permissions and publication confirmations.');}
+        header('Location: /account.php#mediaEditorial',true,303);exit;
     }elseif($user&&(int)$user['is_admin']===1&&is_string($action)&&str_starts_with($action,'control_')){
         try{expoControlDispatch($action,$_POST,'admin:'.$user['id']);}catch(InvalidArgumentException $x){fail(400,'Invalid or stale EXPO control record. Check status, slot, date and amounts.');}
         header('Location: /account.php#expoControl',true,303);exit;
@@ -803,6 +927,22 @@ foreach($quotes as $q):?><article><strong><?=e($q['company'])?> — <?=e($q['tit
 $contracts=query('SELECT trade_contracts.*,trade_quotes.title,trade_quotes.currency,trade_quotes.total_minor,crm_companies.company FROM trade_contracts JOIN trade_quotes ON trade_quotes.id=trade_contracts.quote_id JOIN crm_companies ON crm_companies.id=trade_quotes.company_id ORDER BY trade_contracts.updated DESC,trade_contracts.id DESC LIMIT 26 OFFSET '.(($dp-1)*25))->fetchAll();$dm=count($contracts)>25;$contracts=array_slice($contracts,0,25);
 foreach($contracts as $d):?><article><strong><?=e($d['reference'])?> · <?=e($d['company'])?></strong><p><?=e($d['title'])?> — предварительно <?=tradeFormat((int)$d['total_minor'])?> <?=e($d['currency'])?></p><p><?=e(CONTRACT_STAGES[$d['stage']])?> · <?=e($d['due']?:'без контрольной даты')?></p><details><summary>Редактировать карточку</summary><form method="post"><input type="hidden" name="csrf" value="<?=$csrf?>"><input type="hidden" name="action" value="trade_contract"><input type="hidden" name="contract_id" value="<?=e($d['id'])?>"><input type="hidden" name="quote_id" value="<?=e($d['quote_id'])?>"><input type="hidden" name="version" value="<?=(int)$d['version']?>"><label>Номер<input name="reference" value="<?=e($d['reference'])?>" maxlength="80" required></label><label>Статус<select name="stage"><?php foreach(CONTRACT_STAGES as $k=>$label):?><option value="<?=e($k)?>" <?=$d['stage']===$k?'selected':''?>><?=e($label)?></option><?php endforeach;?></select></label><label>Контрольная дата<input type="date" name="due" value="<?=e($d['due'])?>"></label><label>Деловые примечания<textarea name="notes" maxlength="1200"><?=e($d['notes'])?></textarea></label><button>Сохранить</button></form></details></article><?php endforeach;?>
 <?php if(!$contracts):?><p>Карточек договоров пока нет.</p><?php endif;?><p><?php if($dp>1):?><a href="?contract_page=<?=$dp-1?>#contracts">← Назад</a> · <?php endif;?>Страница <?=$dp?><?php if($dm):?> · <a href="?contract_page=<?=$dp+1?>#contracts">Далее →</a><?php endif;?></p></section>
+<section id="mediaEditorial"><h2>BERGER MEDIA EDITORIAL CONTROL</h2><p>Закрытая редакция. В этом кабинете готовятся оригинальные статьи, интервью и партнёрские материалы. Публичный канал требует отдельного подключения; статус «Разрешено к публикации» сам по себе не подтверждает доступность на сайте.</p>
+<?php foreach(MEDIA_STATES as $key=>$label):?><p><?=e($label)?>: <?=(int)query('SELECT COUNT(*) FROM media_editorial WHERE state=?',[$key])->fetchColumn()?></p><?php endforeach;?>
+<details><summary>Создать материал</summary><form method="post"><?php expoHidden($csrf,'media_save');mediaEditorialFields([]);?><button>Сохранить черновик</button></form></details>
+<form method="get"><label>Статус<select name="media_filter"><option value="">Все</option><?php foreach(MEDIA_STATES as $key=>$label):?><option value="<?=e($key)?>" <?=($_GET['media_filter']??'')===$key?'selected':''?>><?=e($label)?></option><?php endforeach;?></select></label><button>Показать</button></form>
+<?php $mf=$_GET['media_filter']??'';if(!is_string($mf)||($mf!==''&&!isset(MEDIA_STATES[$mf])))fail(400,'Invalid media filter');
+$mp=filter_var($_GET['media_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+$mrows=query('SELECT a.*,EXISTS(SELECT 1 FROM media_editorial_photo p WHERE p.article_id=a.id) AS photo FROM media_editorial a '.($mf===''?'':'WHERE state=? ').'ORDER BY updated DESC,id LIMIT 21 OFFSET '.(($mp-1)*20),$mf===''?[]:[$mf])->fetchAll();$mmore=count($mrows)>20;
+foreach(array_slice($mrows,0,20) as $r):?><article><h3><?=e($r['title'])?></h3><p><?=e(MEDIA_CATEGORIES[$r['category']].' · '.MEDIA_KINDS[$r['kind']].' · '.$r['language'].' · '.MEDIA_STATES[$r['state']])?></p><p>Обновлено: <?=e(gmdate('Y-m-d H:i',(int)$r['updated']))?> UTC · Фото: <?=(int)$r['photo']===1?'добавлено':'нет'?></p>
+<details><summary>Предпросмотр текста</summary><?php if(in_array($r['kind'],['advert','partner'],true)):?><p><strong><?=e(MEDIA_KINDS[$r['kind']])?>: <?=e($r['ad_label'])?></strong></p><?php endif;?><p style="white-space:pre-wrap;overflow-wrap:anywhere"><?=e($r['body'])?></p><p><?=e($r['credit'])?></p><?php if($r['link']!==''):?><a href="<?=e($r['link'])?>" target="_blank" rel="noopener noreferrer">Оригинальный источник / видео</a><?php endif;?></details>
+<?php if($r['state']==='draft'):?><details><summary>Редактировать</summary><form method="post"><?php expoHidden($csrf,'media_save');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><?php mediaEditorialFields($r);?><button>Сохранить</button></form></details>
+<?php if(extension_loaded('gd')):?><details><summary>Добавить или заменить фото</summary><form method="post" enctype="multipart/form-data"><?php expoHidden($csrf,'media_photo');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><label>JPEG или PNG, до 4 МБ<input type="file" name="photo" accept="image/jpeg,image/png" required></label><button>Сохранить фото</button></form></details><?php else:?><p>Загрузка фото недоступна: требуется PHP GD.</p><?php endif;?>
+<?php if((int)$r['photo']===1):?><form method="post"><?php expoHidden($csrf,'media_remove_photo');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><button>Удалить фото из черновика</button></form><?php endif;?>
+<?php endif;?>
+<?php $actions=['draft'=>['review','archived'],'review'=>['draft','published','archived'],'published'=>['archived'],'archived'=>['draft']];foreach($actions[$r['state']] as $st):?><form method="post"><?php expoHidden($csrf,'media_state');?><input type="hidden" name="id" value="<?=e($r['id'])?>"><input type="hidden" name="version" value="<?=(int)$r['version']?>"><input type="hidden" name="state" value="<?=e($st)?>">
+<?php if($st==='published'):?><p>Публикуется только материал, права на который подтверждены. Проверьте факты, рекламную маркировку, согласия и отсутствие персональных/закрытых данных.</p><label><input type="checkbox" name="rights" value="1" required> Права и согласия подтверждены</label><label><input type="checkbox" name="checked" value="1" required> Текст, источник, реклама и данные проверены</label><?php endif;?><button><?=e(MEDIA_STATES[$st])?></button></form><?php endforeach;?></article><?php endforeach;?>
+<p><?php if($mp>1):?><a href="?media_filter=<?=e($mf)?>&amp;media_page=<?=$mp-1?>#mediaEditorial">Назад</a> · <?php endif;?>Страница <?=$mp?><?php if($mmore):?> · <a href="?media_filter=<?=e($mf)?>&amp;media_page=<?=$mp+1?>#mediaEditorial">Далее</a><?php endif;?></p></section>
 <section><h2>Панель администратора</h2><p>Заявки на приобретение. Суммы не являются поступившей оплатой.</p>
 <?php $stats=query('SELECT status,COUNT(*) AS n FROM orders GROUP BY status')->fetchAll();foreach($stats as $stat):?><p><?=e(orderStateLabel($stat['status']))?>: <?=(int)$stat['n']?></p><?php endforeach;?>
 </section><section><h2>Заявки клиентов</h2>
