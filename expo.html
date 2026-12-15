@@ -242,6 +242,22 @@ function tourBuild(){
   tourBox(counter,.1,b.z-1,.85,1.02,2,white);
   tourBox(counter-.07,1.12,b.z-1.08,.99,.1,2.16,blue);
   const px=left?-5.45:5.45;
+  // Low podium, illuminated brochure shelf, small meeting set, and metal baseboards.
+  const tableX=left?-6.65:6.0,tableZ=b.z+1.78;
+  tourBox(tableX,.105,tableZ,.62,.68,.62,steel);
+  tourBox(tableX-.10,.78,tableZ-.10,.82,.055,.82,white);
+  for(const zc of [tableZ-.45,tableZ+.85]){
+    tourBox(tableX+.06,.105,zc,.48,.42,.42,steel);
+    tourBox(tableX+.015,.53,zc-.025,.57,.07,.49,[accent,accent,'#d7e3ed']);
+    tourBox(tableX+.015,.60,zc+.40,.57,.34,.075,[accent,accent,'#d7e3ed']);
+  }
+  const shelf=left?outer+.16:outer-.48;
+  tourBox(shelf,.1,z0+.20,.32,1.08,.85,white);
+  for(let n=0;n<3;n++)tourBox(shelf-.015,.32+n*.29,z0+.19,.35,.035,.87,steel);
+  tourBox(x0,.10,z0+.10,x1-x0,.065,.09,steel);
+  tourBox(x0,.10,z1-.19,x1-x0,.065,.09,steel);
+  // Individual overhead luminaires and plinth perimeter, leaving the central aisle open.
+  for(const zc of [b.z-1.6,b.z+.1,b.z+1.6]){tourBox(px-.36,3.83,zc,.72,.055,.18,steel);tourBox(px-.30,3.79,zc+.025,.60,.035,.13,['#e2f6ff','#b3dcf5','#ffffff']);}
   tourDetailedExhibit(tour.hall,i,px,b.z);
   // Slim illuminated canopy and translucent glass wing, open to the aisle.
   tourBox(x0+.12,3.95,z0+.1,x1-x0-.24,.10,5.8,[accent,accent,'#edf6fc']);
