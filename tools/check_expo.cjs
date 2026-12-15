@@ -263,6 +263,7 @@ try{await gl.keyboard.down('w');await gl.waitForFunction(z=>window.BergerExpo.sn
 assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});// Automotive demo: select the existing concept-car booth and exercise accessible controls.
 await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.locator('#expoCarDoors').waitFor({state:'visible',timeout:15000});
+await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='premium-auto',{},{timeout:20000});
 await gl.waitForFunction(()=>document.querySelector('#expoCarDoors')?.getAttribute('aria-pressed')==='false',{},{timeout:15000});
 assert.equal(await gl.locator('#expoCarDoors').getAttribute('aria-pressed'),'false');
 await gl.locator('#expoCarDoors').click();
@@ -302,6 +303,19 @@ await gl.locator('#expoQuality').selectOption('high');
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:60000});
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-cinematic.png'),timeout:60000});
+// Verify the actual hosted sedan, not just the fallback, in the premium showroom.
+await gl.unroute('https://berger-global.com/assets/models/**');
+await gl.route('https://berger-global.com/assets/models/**',async route=>{
+ if(!route.request().url().endsWith('/executive-sedan.glb'))return route.abort();
+ const response=await route.fetch({timeout:20000});assert.equal(response.ok(),true);
+ await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
+});
+await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();
+await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
+await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.carModel==='detailed',{},{timeout:90000});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-premium-auto.png'),timeout:60000});
+await gl.locator('#expoCarAsset').click();
+await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.carModel==='concept',{},{timeout:30000});
 await gl.locator('#expoQuality').selectOption('low');
 await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.postfx==='direct',{},{timeout:30000});
 assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement, vehicle, business and exterior checks passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
