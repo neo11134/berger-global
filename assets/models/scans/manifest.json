@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "HSR0112-Body-074",
+      "file": "HSR0112-Body-074.glb",
+      "role": "phone",
+      "height": 1.65,
+      "source": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100/tree/main/data/HSR0112/HSR0112-Body-074",
+      "license": "CC BY 4.0",
+      "credit": "HSRD-100 by Digital Reality Lab (modified: GLB conversion and texture resize)"
+    }
+  ]
+}
