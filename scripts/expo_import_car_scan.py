@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sample=[]
     for o in meshes:
         stride=max(1,len(o.data.vertices)//20000)
-        sample.extend(tuple(o.matrix_world@v.co)[:2] for v in o.data.vertices[::stride])
+        sample.extend(tuple(o.matrix_world@o.data.vertices[i].co)[:2] for i in range(0,len(o.data.vertices),stride))
     if len(sample)<100: raise RuntimeError("Insufficient scan geometry")
     _, axes=np.linalg.eigh(np.cov(np.asarray(sample).T))
     long=axes[:,-1]
