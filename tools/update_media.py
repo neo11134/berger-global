@@ -138,6 +138,49 @@ def refresh_videos(previous, now):
     print("Successful video feeds:",len(successful),"of",len(VIDEO_CHANNELS),"videos:",len(dedup))
     return {"last_success":now.isoformat() if successful else previous.get("last_success"),"status":{sid:("ok" if ok else "failed") for sid,_,ok in results},"items":list(dedup.values())[:48]}
 
+FX_CODES={"USD","EUR","CNY","AED","GBP","TRY","INR","KZT"}
+
+def parse_fx(raw, now):
+    from decimal import Decimal
+    if len(raw)>LIMIT or re.search(br"<!\s*(DOCTYPE|ENTITY)",raw,re.I):
+        raise ValueError("unsafe currency XML")
+    root=ET.fromstring(raw)
+    if root.tag!="ValCurs":
+        raise ValueError("unexpected currency feed")
+    effective=dt.datetime.strptime(root.attrib["Date"],"%d.%m.%Y").date()
+    if effective>now.date()+dt.timedelta(days=2) or effective<now.date()-dt.timedelta(days=15):
+        raise ValueError("unexpected effective date")
+    rates={}
+    for node in root.findall("Valute"):
+        code=node.findtext("CharCode","")
+        if code not in FX_CODES:
+            continue
+        nominal=Decimal(node.findtext("Nominal","0").replace(",","."))
+        value=Decimal(node.findtext("Value","0").replace(",","."))
+        if not nominal.is_finite() or not value.is_finite() or nominal<=0 or value<=0:
+            raise ValueError("invalid nominal or rate")
+        unit=value/nominal
+        if not unit.is_finite() or unit>=1000000:
+            raise ValueError("invalid unit rate")
+        rates[code]=format(unit.quantize(Decimal("0.00000001")),"f")
+    if set(rates)!=FX_CODES:
+        raise ValueError("incomplete currency feed")
+    return {"effective":effective.isoformat(),"fetched_at":now.isoformat(),"status":"ok","rates":rates}
+
+def refresh_fx(previous,now):
+    try:
+        hosts=["www.cbr.ru","cbr.ru"]
+        request=urllib.request.Request("https://www.cbr.ru/scripts/XML_daily.asp",headers={"User-Agent":"BERGER MEDIA reference rates/1.0","Accept":"application/xml,text/xml"})
+        with urllib.request.build_opener(SafeRedirect(hosts)).open(request,timeout=18) as res:
+            if not safe_url(res.geturl(),hosts):
+                raise ValueError("unexpected currency host")
+            data=parse_fx(res.read(LIMIT+1),now)
+        print("Official FX rates:",len(data["rates"]),"effective",data["effective"])
+        return data
+    except Exception as e:
+        print("FX fetch FAILED",type(e).__name__)
+        return dict(previous or {},status="failed")
+
 def run():
     sources=json.loads((ROOT/"tools/media_sources.json").read_text())
     path=ROOT/"assets/data.js"
@@ -163,6 +206,7 @@ def run():
         dedup.setdefault(x["url"],x)
     data={"last_success":now.isoformat() if successful else previous.get("last_success"),"status":status,"items":list(dedup.values())[:240]}
     data["video"]=refresh_videos(previous.get("video"),now)
+    data["fx"]=refresh_fx(previous.get("fx"),now)
     # JSON in a standalone JavaScript file. UI uses textContent, never remote HTML.
     new=before+START+"const MEDIA_FEED="+json.dumps(data,ensure_ascii=True,separators=(",",":"))+";"+END+after
     path.write_text(new)
@@ -182,7 +226,13 @@ def test():
     atom=('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><entry><yt:videoId>abcdefghijk</yt:videoId><yt:channelId>'+channel["channel"]+'</yt:channelId><title>Example video</title><published>2026-12-14T12:00:00Z</published></entry><entry><yt:videoId>bad</yt:videoId><yt:channelId>wrong</yt:channelId><title>Invalid</title><published>2026-12-14T12:00:00Z</published></entry></feed>').encode()
     records=parse_video(atom,channel,now)
     assert len(records)==1 and records[0]["id"]=="abcdefghijk"
-    print("Media RSS and video parser checks passed")
+    fx=('<ValCurs Date="15.12.2026">'+''.join('<Valute><CharCode>'+c+'</CharCode><Nominal>10</Nominal><Value>123,45</Value></Valute>' for c in sorted(FX_CODES))+'</ValCurs>').encode()
+    parsed=parse_fx(fx,now)
+    assert parsed["rates"]["CNY"]=="12.34500000" and parsed["effective"]=="2026-12-15"
+    try: parse_fx(b'<ValCurs Date="15.12.2026"/>',now)
+    except ValueError: pass
+    else: raise AssertionError("incomplete currency feed accepted")
+    print("Media RSS, video and FX parser checks passed")
 
 if __name__=="__main__":
     test() if "--test" in sys.argv else run()

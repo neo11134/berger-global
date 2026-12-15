@@ -11,3 +11,6 @@ Public metadata only from four official YouTube channel Atom feeds (MIT, Boston 
 
 ## Digital news studio
 A stylized SVG fictional anchor, not human footage or generated video. Latest five headlines from the selected sector, by publication date, with original source links, transcript and optional copy. Device speech synthesis only after a click, only a reported local English voice; no audio upload, no automatic translation, no live stream, no new API. Actual speech availability depends on the device. A speaking animation is decorative and does not provide lip synchronization. No automatic claims about verification. Browser tests cover selection, headline navigation, empty states and visual snapshots, not hardware audio.
+
+## Currency reference rates
+Uses Bank of Russia XML daily feed https://www.cbr.ru/scripts/XML_daily.asp (official documentation https://www.cbr.ru/development/SXML). Normalizes Nominal and Value to RUB per unit, validates all eight currencies and effective date. Shares six-hour news refresh; no credentials or market trading feed. Keeps last successful snapshot on failure and labels it. Effective date is distinct from fetch time; no indication of actual bank exchange quotes. Public ticker and reference calculator use snapshot only. No paid API.
