@@ -8,3 +8,6 @@ Expanded candidate feed list: NIST manufacturing, construction, transport (broad
 
 ## BERGER MEDIA TV
 Public metadata only from four official YouTube channel Atom feeds (MIT, Boston Dynamics, Porsche, NIST); validated channel/video IDs and publication dates, no thumbnail scraping, downloads, iframe tracking or automatic playback. Direct original video links and official channel fallbacks; FDA, WTO and NVIDIA official video/social portals as direct links only. Regional availability and feed fetching can fail; status is shown separately. Original interviews are clearly planned, not published. No partnership implied. Same six-hour workflow; no new API or hosting.
+
+## Digital news studio
+A stylized SVG fictional anchor, not human footage or generated video. Latest five headlines from the selected sector, by publication date, with original source links, transcript and optional copy. Device speech synthesis only after a click, only a reported local English voice; no audio upload, no automatic translation, no live stream, no new API. Actual speech availability depends on the device. A speaking animation is decorative and does not provide lip synchronization. No automatic claims about verification. Browser tests cover selection, headline navigation, empty states and visual snapshots, not hardware audio.
