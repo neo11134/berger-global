@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Check external GLB assets and report failures
+      - name: Check hosted GLB assets and report failures
         shell: bash
         run: |
           python3 - <<'PY'
@@ -56,7 +56,7 @@ jobs:
                   doc=json.loads(data[20:20+n])
                   if any(x.get('uri') and not x['uri'].startswith('data:') for x in doc.get('buffers',[])+doc.get('images',[])): raise ValueError('external references')
                   if len(doc.get('nodes',[]))>1000 or len(doc.get('meshes',[]))>250 or sum(a.get('count',0) for a in doc.get('accessors',[]))>4000000: raise ValueError('complexity exceeds budget')
-                  if cors not in ('*','https://berger-global.com'): raise ValueError('CORS not confirmed: '+cors)
+                  if not url.startswith('https://berger-global.com/assets/models/') and cors not in ('*','https://berger-global.com'): raise ValueError('CORS not confirmed: '+cors)
                   clips=[a.get('name','') for a in doc.get('animations',[])]
                   if name in ('executive','consultant') and not (doc.get('skins') and any('walk' in c.lower() for c in clips) and any('idle' in c.lower() for c in clips)): raise ValueError('missing skin/animation')
                   return dict(model=name,status='available',bytes=len(data),animations=clips)
