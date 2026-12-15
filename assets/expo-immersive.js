@@ -742,6 +742,33 @@ function navigationCue(x,y,z,rot,parent){
  if(quality.value!=='low')animated.push({type:'wayfinding',object:o,base:y,phase:z});
 }
 // World-class grand atrium: retain the original circulation and twelve wall targets.
+// The previously blank entrance end is now a transparent, clickable facade.
+// Real geometry is visible through the glazing. The exterior tour remains a separate scene.
+function grandEntrance(graphite,stone,bronze,warm){
+ const M=materials,g=group(),sky=new T.MeshBasicMaterial({color:0xc9dfea,side:T.DoubleSide}),paving=material(0x9b9d96,.72),grass=material(0x526a4a,.95),glazing=new T.MeshPhysicalMaterial({color:0xd9edf5,roughness:.08,metalness:.08,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide,clearcoat:1,envMapIntensity:1});
+ // Front wall has an opening 10.4 m wide and 6.2 m high.
+ for(const side of [-1,1]){box(2.3,9,.22,side*6.35,4.5,-.10,graphite,g);box(.31,6.2,.36,side*5.2,3.10,-.01,stone,g);box(.055,6.16,.055,side*5.04,3.08,.20,warm,g,false);}
+ box(10.4,2.8,.22,0,7.6,-.10,graphite,g);
+ box(10.55,.22,.38,0,6.12,.02,bronze,g);box(10.45,.12,.38,0,3.18,.02,bronze,g);
+ // Tall fixed panes, narrow mullions and four central sliding-door leaves.
+ for(let i=0;i<8;i++){const x=-4.55+i*1.30;box(1.25,2.77,.035,x,4.65,.03,glazing,g,false);box(.045,2.94,.09,x-.65,4.65,.03,bronze,g);}
+ for(const side of [-1,1])for(const x of [3.30,4.59]){box(1.22,3.03,.035,side*x,1.56,.03,glazing,g,false);box(.05,3.12,.09,side*(x-.64),1.56,.03,bronze,g);}
+ for(const x of [-1.95,-.65,.65,1.95]){box(1.25,3.00,.035,x,1.54,.08,glazing,g,false);for(const dx of [-.63,.63])box(.045,3.08,.07,x+dx,1.56,.09,M.metal,g);box(.055,.37,.09,x+(x<0?.44:-.44),1.18,.15,bronze,g);}
+ box(5.25,.075,.35,0,3.05,.10,M.black,g);
+ box(5.28,.035,.28,0,.022,.08,bronze,g,false);
+ // A compact exterior forecourt with daylight, canopy and planted borders.
+ box(24,.14,18,0,-.08,-9,paving,g,false);box(24,.06,3.2,0,.005,-13.5,material(0x515b62,.83),g,false);
+ for(const side of [-1,1]){box(4.0,.07,10,side*8.0,.018,-5.5,grass,g,false);box(.18,3.7,.18,side*4.8,1.85,-3.2,bronze,g);
+ for(const z of [-4.6,-8.4]){const tr=group(side*6.4,0,z,g);cyl(.075,.12,1.75,0,.875,0,M.wood,tr,12);for(let n=0;n<5;n++){const a=n*2.399;const leaf=sphere(.54,Math.cos(a)*.35,1.93+(n%3)*.23,Math.sin(a)*.35,M.green,tr);leaf.scale.set(.9,1.3,.85);}}}
+ box(10.1,.18,4.1,0,3.72,-2.05,stone,g);box(9.8,.045,.045,0,3.59,-4.02,warm,g,false);
+ mesh(new T.PlaneGeometry(46,17),sky,0,7.0,-17.9,g,false);
+ // Distant abstract city silhouette; no actual location is implied.
+ const skyline=material(0x8499a5,.9);for(let i=0;i<12;i++){const h=2.2+(i*17%7)*.55;box(2.1,h,1.8,-15+i*2.65,h/2,-16.3,skyline,g,false);}
+ const target={type:'exitToPlaza'};
+ sign('BERGER GLOBAL EXPO',L('Главный вход · внешняя территория','Main entrance · outdoor plaza','主入口 · 室外广场'),8.65,1.08,0,6.95,.09,0,g,target);
+ sign(L('ВЫХОД НА ТЕРРИТОРИЮ','OUTDOOR PLAZA','前往室外广场'),L('Нажмите, чтобы выйти','Tap to go outside','点击前往室外'),4.8,.54,0,3.50,.24,0,g,target);
+ const hit=box(5.15,3.02,.04,0,1.54,.22,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);hit.userData.target=target;hitTargets.push(hit);
+}
 function grandArchitecture(){
  const M=materials;
  const stoneTex=canvasTexture((c,w,h)=>{const r=seeded(623);c.fillStyle='#b9b6ad';c.fillRect(0,0,w,h);for(let n=0;n<8000;n++){c.fillStyle=r()>.5?'rgba(255,255,255,.07)':'rgba(72,73,71,.035)';c.fillRect(r()*w,r()*h,1+r()*12,1+r()*5);}for(let n=0;n<14;n++){let x=r()*w,y=r()*h;c.beginPath();c.moveTo(x,y);for(let j=0;j<20;j++){x+=r()*36-5;y+=r()*22-10;c.lineTo(x,y);}c.strokeStyle=n%4?'rgba(83,89,91,.16)':'rgba(144,110,66,.30)';c.lineWidth=.5+r()*1.7;c.stroke();}c.strokeStyle='#8c8a83';c.lineWidth=1;c.strokeRect(0,0,w,h);},512,512);stoneTex.wrapS=stoneTex.wrapT=T.RepeatWrapping;stoneTex.repeat.set(8,13);
@@ -756,7 +783,7 @@ function grandArchitecture(){
  for(let z=1.5;z<25;z+=3){box(.065,1.05,.05,side*5.31,5.16,z,M.metal);box(.32,8.9,.22,side*7.21,4.45,z,graphite);box(.07,3.8,2.78,side*7.40,6.93,z+1.35,material(0x6a8fa8,.24,.25,{emissive:0x658ba3,emissiveIntensity:.32}),world,false);box(.035,3.75,2.70,side*7.35,6.93,z+1.35,M.glass,world,false);box(.055,3.9,.045,side*7.27,6.93,z+1.35,bronze,world,false);}
  box(.08,.07,24,side*6.6,8.73,12.5,warm,world,false);
  }
- for(const z of [-.1,25.1])box(15,9,.20,0,4.5,z,graphite);
+ box(15,9,.20,0,4.5,25.1,graphite);grandEntrance(graphite,shell,bronze,warm);
  const sky=material(0xcfe7f3,.36,.15,{emissive:0xadd7f2,emissiveIntensity:.95});box(5.3,.07,23.6,0,8.91,12.5,sky,world,false);
  for(let z=1;z<25;z+=2.6){box(14.85,.19,.14,0,8.78,z,graphite,world,false);box(5.35,.06,.10,0,8.65,z,bronze,world,false);}for(const side of [-1,1]){const fins=[];for(let z=1.1;z<24;z+=.42)fins.push([side*4.85,8.58,z]);detailInstances(3.9,.26,.055,fins,graphite);box(.065,.065,23.5,side*3.0,8.40,12.5,warm,world,false);}
  // Suspended light sculpture: three tiers of large luminous rings.
@@ -955,11 +982,12 @@ function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let 
  if(new URLSearchParams(location.search).get('expo-test')==='1'){
  const a=hitTargets.find(o=>o.userData.target?.type==='complex'&&o.userData.target.id===0&&o.geometry?.type==='PlaneGeometry'&&o.position.y>2);
  if(a){const p=a.getWorldPosition(new T.Vector3()).project(camera);renderer.domElement.dataset.testWallPoint=JSON.stringify({x:(p.x+1)/2,y:(1-p.y)/2,z:p.z});}else delete renderer.domElement.dataset.testWallPoint;
+ const exit=hitTargets.find(o=>o.userData.target?.type==='exitToPlaza'&&o.geometry?.type==='BoxGeometry');if(exit){const p=exit.getWorldPosition(new T.Vector3()).project(camera);renderer.domElement.dataset.testExitPoint=JSON.stringify({x:(p.x+1)/2,y:(1-p.y)/2,z:p.z});}else delete renderer.domElement.dataset.testExitPoint;
  }
  if(!frame)frame=requestAnimationFrame(draw);
 }
 function wake(){if(active&&visible&&!document.hidden&&!frame){last=performance.now();frame=requestAnimationFrame(draw);}}
-function pick(e){const r=renderer.domElement.getBoundingClientRect(),mouse=new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);const ray=new T.Raycaster();ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(hitTargets,false)[0];if(!hit||transition)return;const a=hit.object.userData.target;if(a.type==='exteriorEntrance'){setExterior(false);}else if(a.type==='complex'||a.type==='portal'){viewMode='walk';view.value='walk';const go=()=>a.type==='complex'?bridge.complex(a.id):bridge.enter(a.id);if(motion.checked&&!reduced()&&hit.object.userData.doors){transition={start:performance.now(),doors:hit.object.userData.doors,go};}else go();}else if(a.type==='booth'||a.type==='business'){bridge.select(a.id);syncWalk(approachPose(a.id));stopWalk();viewMode='presentation';view.value='presentation';if(a.type==='business'){businessControls(bridge.snapshot());const request=document.querySelector('#expoHudActions [data-scene-action="request"]');if(request&&!request.hidden)request.click();else{businessPanel?.scrollIntoView({block:'nearest'});businessButtons[0]?.focus({preventScroll:true});}}}else bridge.service(a.id);}
+function pick(e){const r=renderer.domElement.getBoundingClientRect(),mouse=new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);const ray=new T.Raycaster();ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(hitTargets,false)[0];if(!hit||transition)return;const a=hit.object.userData.target;if(a.type==='exitToPlaza'){setExterior(true);}else if(a.type==='exteriorEntrance'){setExterior(false);}else if(a.type==='complex'||a.type==='portal'){viewMode='walk';view.value='walk';const go=()=>a.type==='complex'?bridge.complex(a.id):bridge.enter(a.id);if(motion.checked&&!reduced()&&hit.object.userData.doors){transition={start:performance.now(),doors:hit.object.userData.doors,go};}else go();}else if(a.type==='booth'||a.type==='business'){bridge.select(a.id);syncWalk(approachPose(a.id));stopWalk();viewMode='presentation';view.value='presentation';if(a.type==='business'){businessControls(bridge.snapshot());const request=document.querySelector('#expoHudActions [data-scene-action="request"]');if(request&&!request.hidden)request.click();else{businessPanel?.scrollIntoView({block:'nearest'});businessButtons[0]?.focus({preventScroll:true});}}}else bridge.service(a.id);}
 function bindCanvas(c){c.tabIndex=0;c.setAttribute('aria-label','Interactive WebGL exhibition');c.addEventListener('pointerdown',e=>{c.focus({preventScroll:true});pointer={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};c.setPointerCapture(e.pointerId);});c.addEventListener('pointermove',e=>{if(!pointer||pointer.id!==e.pointerId)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;pointer.x=e.clientX;pointer.y=e.clientY;if(Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)>5){viewMode='walk';view.value='walk';pitch=Math.max(-.65,Math.min(.65,pitch-dy*.004));const p=walkPose||bridge.snapshot().pose;walkPose={x:p.x,z:p.z,yaw:Math.atan2(Math.sin(p.yaw-dx*.004),Math.cos(p.yaw-dx*.004))};syncWalk(walkPose);wake();}});c.addEventListener('pointerup',e=>{if(pointer&&Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)<6)pick(e);pointer=null;});c.addEventListener('pointercancel',()=>pointer=null);c.addEventListener('lostpointercapture',()=>pointer=null);
  const map={ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right',KeyW:'forward',KeyS:'back',KeyA:'strafeLeft',KeyD:'strafeRight',KeyQ:'left',KeyE:'right',ShiftLeft:'fast',ShiftRight:'fast'};const keyAction=e=>map[e.code]||map[e.key];
  c.addEventListener('keydown',e=>{const k=keyAction(e);if(k){e.preventDefault();viewMode='walk';view.value='walk';keys.add(k);wake();}});c.addEventListener('keyup',e=>keys.delete(keyAction(e)));c.addEventListener('blur',()=>keys.clear());c.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;disable(true);});
