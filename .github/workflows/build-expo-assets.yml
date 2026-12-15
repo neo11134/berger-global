@@ -5,7 +5,7 @@ on:
     paths: ['tools/prepare_expo_assets.py','tools/build_expo_assets.py','.github/workflows/build-expo-assets.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   asset-pack:
     runs-on: ubuntu-24.04
@@ -17,6 +17,28 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender python3-numpy
       - name: Export GLB pack
         run: blender -b -t 2 --python-exit-code 1 -P tools/build_expo_assets.py
+      - name: Save verified pack on the dedicated candidate branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'expo-v24-asset-pipeline'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          git fetch origin expo-v24-asset-pipeline
+          if [ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
+            echo "Branch advanced, skip stale asset commit"
+            exit 0
+          fi
+          git checkout -B expo-v24-asset-pipeline "$HEAD_SHA"
+          mkdir -p assets/models/expo-v24
+          for n in plant.glb chair.glb table.glb reception.glb marble-diff.jpg marble-nor_gl.jpg marble-rough.jpg leather-diff.jpg leather-nor_gl.jpg leather-rough.jpg LICENSE.txt manifest.json; do
+            test -s "expo-asset-build/public/$n"
+            cp "expo-asset-build/public/$n" "assets/models/expo-v24/$n"
+          done
+          git add assets/models/expo-v24
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Add validated EXPO v24 professional GLB and PBR assets"
+            git push origin HEAD:refs/heads/expo-v24-asset-pipeline
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
