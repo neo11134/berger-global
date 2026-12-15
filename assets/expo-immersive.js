@@ -279,13 +279,13 @@ const carDemos=new Map();let carDoorButton=null,carLightButton=null;
 function carDemoControls(s){
  const a=active&&carDemos.get(s.hall+'-'+s.booth);
  const enabled=!!(a&&a.root.visible&&a.root.parent?.visible);
- for(const button of [carDoorButton,carLightButton])if(button)button.hidden=!enabled;
- if(!enabled)return;
+ if(!enabled){for(const button of [carDoorButton,carLightButton])if(button)button.hidden=true;return;}
  const door=a.open?L('Закрыть двери','Close doors','关闭车门'):L('Открыть двери','Open doors','打开车门');
  const lights=a.lit?L('Выключить фары','Turn off headlights','关闭车灯'):L('Включить фары','Turn on headlights','打开车灯');
  if(carDoorButton.textContent!==door)carDoorButton.textContent=door;
  if(carLightButton.textContent!==lights)carLightButton.textContent=lights;
  carDoorButton.setAttribute('aria-pressed',String(a.open));carLightButton.setAttribute('aria-pressed',String(a.lit));
+ carDoorButton.hidden=false;carLightButton.hidden=false;
 }
 function conceptCar(g,h,b){
  const M=materials,paint=new T.MeshPhysicalMaterial({color:[0x1d3448,0x263e48,0x34383d][(h+b)%3],roughness:.27,metalness:.65,clearcoat:1,clearcoatRoughness:.18});
