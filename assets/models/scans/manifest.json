@@ -9,6 +9,24 @@
       "source": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100/tree/main/data/HSR0112/HSR0112-Body-074",
       "license": "CC BY 4.0",
       "credit": "HSRD-100 by Digital Reality Lab (modified: GLB conversion and texture resize)"
+    },
+    {
+      "id": "HSR0015-Body-009",
+      "file": "HSR0015-Body-009.glb",
+      "role": "phone",
+      "height": 1.63,
+      "source": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100/tree/main/data/HSR0015/HSR0015-Body-009",
+      "license": "CC BY 4.0",
+      "credit": "HSRD-100 by Digital Reality Lab (modified: GLB conversion and texture resize)"
+    },
+    {
+      "id": "HSR0040-Body-012",
+      "file": "HSR0040-Body-012.glb",
+      "role": "phone",
+      "height": 1.8,
+      "source": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100/tree/main/data/HSR0040/HSR0040-Body-012",
+      "license": "CC BY 4.0",
+      "credit": "HSRD-100 by Digital Reality Lab (modified: GLB conversion and texture resize)"
     }
   ]
 }
