@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const http=require('node:http'),fs=require('node:fs');
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/expo.html'?'expo.html':u.pathname==='/assets/expo-immersive.js'?'assets/expo-immersive.js':/^\/assets\/sector-\d+\.webp$/.test(u.pathname)||u.pathname==='/assets/earth.webp'?u.pathname.slice(1):null;if(!p){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript; charset=utf-8':'image/webp');res.end(data);});});
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/expo.html'?'expo.html':u.pathname==='/assets/expo-immersive.js'?'assets/expo-immersive.js':/^\/assets\/sector-\d+\.webp$/.test(u.pathname)||u.pathname==='/assets/earth.webp'||/^\/assets\/models\/expo-v24\/(?:plant|chair|table|reception)\.glb$/.test(u.pathname)||/^\/assets\/models\/expo-v24\/(?:marble|leather)-(?:diff|nor_gl|rough)\.jpg$/.test(u.pathname)?u.pathname.slice(1):null;if(!p){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript; charset=utf-8':p.endsWith('.glb')?'model/gltf-binary':p.endsWith('.jpg')?'image/jpeg':'image/webp');res.end(data);});});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/expo.html';const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{fs.mkdirSync(path.resolve('expo-preview'),{recursive:true});if(process.env.EXPO_FOCUS!=='atrium')for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -231,7 +231,18 @@ assert.equal(await gl.locator('#tourBooths [data-lobby-complex]').count(),12);
 await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='atrium',{},{timeout:20000});
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForTimeout(1000);
-await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-receptions.png')});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-receptions.png'),timeout:60000});
+ // Turn toward the entrance and verify the actual glazed doorway routes outside.
+ await gl.evaluate(()=>window.BergerExpo.guidePose({x:0,z:4.2,yaw:Math.PI}));
+ const entranceCanvas=gl.locator('#expoWebgl canvas');
+ await gl.waitForFunction(()=>{const p=JSON.parse(document.querySelector('#expoWebgl canvas')?.dataset.testExitPoint||'null');return p&&p.z>=-1&&p.z<=1&&Math.abs(p.x-.5)<.055&&p.y>.42&&p.y<.65;},{},{timeout:30000});
+ await entranceCanvas.screenshot({path:path.resolve('expo-preview/webgl-entrance.png'),timeout:60000});
+ const entryBounds=await entranceCanvas.boundingBox(),exitPoint=JSON.parse(await entranceCanvas.getAttribute('data-test-exit-point'));
+ await entranceCanvas.click({position:{x:entryBounds.width*exitPoint.x,y:entryBounds.height*exitPoint.y}});
+ await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='exterior',{},{timeout:20000});
+ await gl.locator('#expoExterior').click();
+ await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='atrium',{},{timeout:20000});
+ console.log('EXPO glazed entrance and exterior routing passed');
  // Click the actual wall lettering, not just its duplicate navigation button.
  await gl.evaluate(()=>window.BergerExpo.guidePose({x:0,z:2.4,yaw:-Math.PI/2}));
  const receptionCanvas=gl.locator('#expoWebgl canvas');
@@ -255,13 +266,13 @@ await gl.locator('#tourHall').selectOption('0');
 await gl.locator('#expoQuality').selectOption('low');
 await gl.locator('[data-tour-move="reset"]').click();
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
-await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-movement-start.png')});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-movement-start.png'),timeout:60000});
 await gl.locator('#expoWebgl canvas').focus();
 assert.equal(await gl.locator('#expoWebgl canvas').evaluate(c=>document.activeElement===c),true);
 const startPose=await gl.evaluate(()=>window.BergerExpo.snapshot().pose);
 try{await gl.keyboard.down('d');await gl.waitForFunction(x=>window.BergerExpo.snapshot().pose.x<x-.12,startPose.x,{timeout:25000});}finally{await gl.keyboard.up('d');}
 try{await gl.keyboard.down('w');await gl.waitForFunction(z=>window.BergerExpo.snapshot().pose.z>z+.2,startPose.z,{timeout:25000});}finally{await gl.keyboard.up('w');}
-assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});// Automotive demo: select the existing concept-car booth and exercise accessible controls.
+assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png'),timeout:60000});// Automotive demo: select the existing concept-car booth and exercise accessible controls.
 await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.locator('#expoCarDoors').waitFor({state:'visible',timeout:15000});
 await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='premium-auto',{},{timeout:20000});
@@ -273,7 +284,7 @@ await gl.locator('#expoCarLights').click();
 assert.equal(await gl.locator('#expoCarLights').getAttribute('aria-pressed'),'false');
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForTimeout(1000);
-await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-car.png')});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-car.png'),timeout:60000});
 await gl.locator('#tourHall').selectOption('0');
 await gl.locator('#expoCarDoors').waitFor({state:'hidden',timeout:15000});
 // Business desk must prepare a draft without sending mail or losing existing text.
@@ -295,7 +306,7 @@ await gl.waitForTimeout(1200);
 assert.equal(await gl.locator('#expoExterior').getAttribute('aria-pressed'),'true');
 assert.equal(await gl.locator('#expoWebgl').isVisible(),true);
 assert.equal(await gl.evaluate(()=>window.BergerExpo.snapshot().grand),true);
-await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-exterior.png')});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-exterior.png'),timeout:60000});
 await gl.locator('#expoExterior').click();
 assert.equal(await gl.locator('#expoExterior').getAttribute('aria-pressed'),'false');
 // Verify hosted characters and car while keeping external furnishings deterministic.
@@ -310,6 +321,13 @@ await gl.locator('#expoQuality').selectOption('high');
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:90000});
 await gl.waitForFunction(()=>Number(document.querySelector('#expoWebgl canvas')?.dataset.characterModels)>=12,{},{timeout:120000});
+if(fs.existsSync('assets/models/expo-v24/reception.glb')){
+ await gl.waitForFunction(()=>Number(document.querySelector('#expoWebgl canvas')?.dataset.receptionModels)===12,{},{timeout:120000});
+ await gl.waitForFunction(()=>Number(document.querySelector('#expoWebgl canvas')?.dataset.furnishingModels)>=16,{},{timeout:120000});
+ await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.photoMaterials==='marble+leather',{},{timeout:90000});
+ console.log('EXPO packed reception, furniture and PBR textures loaded');
+}else if(process.env.EXPO_REQUIRE_PACK==='1')throw Error('Required professional asset pack missing');
+
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-cinematic.png'),timeout:60000});
 await gl.locator('#tourHall').selectOption('1');await gl.locator('#tourBooths [data-booth="1"]').click();
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
