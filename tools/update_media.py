@@ -110,7 +110,7 @@ def run():
     dedup={}
     for x in sorted(merged,key=lambda x:x["date"],reverse=True):
         dedup.setdefault(x["url"],x)
-    data={"last_success":now.isoformat() if successful else previous.get("last_success"),"status":status,"items":list(dedup.values())[:120]}
+    data={"last_success":now.isoformat() if successful else previous.get("last_success"),"status":status,"items":list(dedup.values())[:240]}
     # JSON in a standalone JavaScript file. UI uses textContent, never remote HTML.
     new=before+START+"const MEDIA_FEED="+json.dumps(data,ensure_ascii=True,separators=(",",":"))+";"+END+after
     path.write_text(new)

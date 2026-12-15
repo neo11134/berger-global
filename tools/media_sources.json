@@ -59,5 +59,61 @@
       "www.wto.org",
       "wto.org"
     ]
+  },
+  {
+    "id": "nist-manufacturing",
+    "name": "NIST",
+    "category": "engineering",
+    "url": "https://www.nist.gov/news-events/manufacturing/rss.xml",
+    "home": "https://www.nist.gov/manufacturing",
+    "hosts": [
+      "www.nist.gov",
+      "nist.gov"
+    ]
+  },
+  {
+    "id": "nist-buildings",
+    "name": "NIST",
+    "category": "architecture",
+    "url": "https://www.nist.gov/news-events/Buildings%20and%20Construction/rss.xml",
+    "home": "https://www.nist.gov/buildings-construction",
+    "hosts": [
+      "www.nist.gov",
+      "nist.gov"
+    ]
+  },
+  {
+    "id": "nist-transport",
+    "name": "NIST",
+    "category": "automotive",
+    "url": "https://www.nist.gov/news-events/transportation/rss.xml",
+    "home": "https://www.nist.gov/transportation",
+    "hosts": [
+      "www.nist.gov",
+      "nist.gov"
+    ]
+  },
+  {
+    "id": "fda-medwatch",
+    "name": "FDA MedWatch (US)",
+    "category": "medical",
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/medwatch/rss.xml",
+    "home": "https://www.fda.gov/safety/medwatch-fda-safety-information-and-adverse-event-reporting-program/medwatch-rss-feed",
+    "hosts": [
+      "www.fda.gov",
+      "fda.gov"
+    ]
+  },
+  {
+    "id": "bea-economy",
+    "name": "US BEA",
+    "category": "investment",
+    "url": "https://apps.bea.gov/rss/rss.xml",
+    "home": "https://www.bea.gov/news",
+    "hosts": [
+      "apps.bea.gov",
+      "www.bea.gov",
+      "bea.gov"
+    ]
   }
 ]
