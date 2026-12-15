@@ -1,0 +1,63 @@
+[
+  {
+    "id": "mit-ai",
+    "name": "MIT News",
+    "category": "ai",
+    "url": "https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml",
+    "home": "https://news.mit.edu/topic/artificial-intelligence2",
+    "hosts": [
+      "news.mit.edu"
+    ]
+  },
+  {
+    "id": "mit-robots",
+    "name": "MIT News",
+    "category": "robotics",
+    "url": "https://news.mit.edu/topic/mitrobotics-rss.xml",
+    "home": "https://news.mit.edu/topic/robotics",
+    "hosts": [
+      "news.mit.edu"
+    ]
+  },
+  {
+    "id": "mit-arch",
+    "name": "MIT News",
+    "category": "architecture",
+    "url": "https://news.mit.edu/rss/topic/architecture",
+    "home": "https://news.mit.edu/topic/architecture",
+    "hosts": [
+      "news.mit.edu"
+    ]
+  },
+  {
+    "id": "mit-health",
+    "name": "MIT News",
+    "category": "medical",
+    "url": "https://news.mit.edu/rss/topic/health-sciences-and-technology",
+    "home": "https://news.mit.edu/topic/health-sciences-and-technology",
+    "hosts": [
+      "news.mit.edu"
+    ]
+  },
+  {
+    "id": "mit-eng",
+    "name": "MIT News",
+    "category": "engineering",
+    "url": "https://news.mit.edu/rss/topic/mechanical-engineering",
+    "home": "https://news.mit.edu/topic/mechanical-engineering",
+    "hosts": [
+      "news.mit.edu"
+    ]
+  },
+  {
+    "id": "wto",
+    "name": "WTO news",
+    "category": "trade",
+    "url": "https://www.wto.org/library/rss/latest_news_e.xml",
+    "home": "https://www.wto.org/english/news_e/news_e.htm",
+    "hosts": [
+      "www.wto.org",
+      "wto.org"
+    ]
+  }
+]
