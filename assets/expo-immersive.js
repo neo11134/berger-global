@@ -212,6 +212,13 @@ function cinematicArchitecture(isLobby){
 }
 
 // Procedural precomputed light pools: no claim of offline baked GI.
+// Precomputed gradient strips imitate soft occlusion at wall-floor junctions.
+function junctionShadows(){
+ if(quality.value==='low')return;
+ const tex=canvasTexture((c,w,h)=>{const a=c.createLinearGradient(0,0,w,0);a.addColorStop(0,'rgba(22,31,38,.22)');a.addColorStop(.28,'rgba(22,31,38,.09)');a.addColorStop(1,'rgba(22,31,38,0)');c.fillStyle=a;c.fillRect(0,0,w,h);},128,8);
+ const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,side:T.DoubleSide});
+ for(const side of [-1,1]){const p=mesh(new T.PlaneGeometry(.72,24.3),m,side*7.04,.018,12.5,world,false);p.rotation.x=-Math.PI/2;if(side===1)p.scale.x=-1;}
+}
 function architecturalLightWash(isLobby){
  const M=materials;
  const tex=canvasTexture((c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,235,201,.24)');g.addColorStop(.35,'rgba(255,240,217,.12)');g.addColorStop(1,'rgba(255,240,217,0)');c.fillStyle=g;c.fillRect(0,0,w,h);},128,128);
@@ -239,7 +246,7 @@ function architecture(isLobby){const h=isLobby?9.0:6.4,M=materials;
  for(let z=2;z<25;z+=4){box(14.8,.26,.22,0,h-.23,z,M.navy);box(9.5,.075,.09,0,h-.46,z,M.light,world,false);for(const x of [-4.7,4.7]){cyl(.12,.12,.15,x,h-.55,z,M.black);const bulb=cyl(.075,.075,.025,x,h-.64,z,M.light);bulb.castShadow=false;}}
  for(const z of [-.1,25.1])box(15,h,.20,0,h/2,z,M.white);
  box(4.5,.02,23.8,0,.006,12.5,materials.stone,world,false);for(let z=1.1;z<24;z+=2.2){box(4.34,.005,.012,0,.019,z,M.gold,world,false);}const emblem=canvasTexture((c,w,h)=>{c.clearRect(0,0,w,h);c.strokeStyle='#c2a678';c.lineWidth=7;c.beginPath();c.arc(w/2,h/2,w*.35,0,Math.PI*2);c.stroke();c.fillStyle='#b89b6c';c.font='bold 176px Georgia';c.textAlign='center';c.textBaseline='middle';c.fillText('BG',w/2,h/2-5);c.font='18px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,h*.80);},512,512);const floorLogo=mesh(new T.PlaneGeometry(2.2,2.2),new T.MeshBasicMaterial({map:emblem,transparent:true,opacity:.73,depthWrite:false}),0,.032,3.8,world,false);floorLogo.rotation.x=-Math.PI/2;
- polishedFloor();const entrance=group(0,0,0);for(const x of [-2.7,2.7]){box(.28,4.4,.42,x,2.2,.65,M.gold,entrance);box(.10,4.18,.15,x,2.1,.88,M.light,entrance,false);}box(5.7,.35,.55,0,4.22,.65,M.navy,entrance);sign('BERGER GLOBAL EXPO',L('Добро пожаловать','Welcome','欢迎'),5.1,.59,0,3.98,.96,0,entrance);for(const z of [4,12,20]){const light=new T.SpotLight(0xffe6c6,quality.value==='low'?13:26,18,.65,.7,1.8);light.position.set(0,h-.6,z);light.target.position.set(0,0,z+1);scene.add(light,light.target);}const ambient=new T.HemisphereLight(0xe9f3ff,0x8e7862,1.02);scene.add(ambient,new T.AmbientLight(0xfff0de,.13));architecturalLightWash(isLobby);
+ polishedFloor();const entrance=group(0,0,0);for(const x of [-2.7,2.7]){box(.28,4.4,.42,x,2.2,.65,M.gold,entrance);box(.10,4.18,.15,x,2.1,.88,M.light,entrance,false);}box(5.7,.35,.55,0,4.22,.65,M.navy,entrance);sign('BERGER GLOBAL EXPO',L('Добро пожаловать','Welcome','欢迎'),5.1,.59,0,3.98,.96,0,entrance);for(const z of [4,12,20]){const light=new T.SpotLight(0xffe6c6,quality.value==='low'?13:26,18,.65,.7,1.8);light.position.set(0,h-.6,z);light.target.position.set(0,0,z+1);scene.add(light,light.target);}const ambient=new T.HemisphereLight(0xe9f3ff,0x8e7862,1.02);scene.add(ambient,new T.AmbientLight(0xfff0de,.13));architecturalLightWash(isLobby);junctionShadows();
  const fill=new T.DirectionalLight(0xe2efff,.80);fill.position.set(-5,9,3);scene.add(fill);
  const key=new T.DirectionalLight(0xffebce,2.0);key.position.set(6,9,13);key.target.position.set(0,0,12);scene.add(key,key.target);key.castShadow=quality.value!=='low';key.shadow.mapSize.set(quality.value==='high'?2048:1024,quality.value==='high'?2048:1024);Object.assign(key.shadow.camera,{left:-10,right:10,top:15,bottom:-15,near:.5,far:36});key.shadow.normalBias=.035;key.shadow.bias=-.00015;key.shadow.radius=4;
  if(isLobby){for(let z=4;z<24;z+=5){box(2.5,.075,2.1,0,h-.19,z,M.blueLight,world,false);for(const x of [-1.25,1.25])box(.075,.08,2.24,x,h-.26,z,M.gold,world,false);}}const front=new T.PointLight(0xffe6c3,42,19,2);front.position.set(0,h-1,4);scene.add(front);
@@ -612,7 +619,7 @@ function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,f
  sign(fit?.brand||snap.products[b],(fit?L('Локальная примерка · ','Local fitting · ','本地预览 · '):L('Стенд ','Stand ','展位 '))+String(b+1).padStart(2,'0'),5.28,.58,front-side*.09,3.55,z,rot,g,{type:'booth',id:b});
  const slides=[0,1,2].map(page=>expoDisplayTexture(snap,b,page));
  box(.09,1.70,4.74,back-side*.08,2.65,z,M.black,g);
- const screen=mesh(new T.PlaneGeometry(4.6,1.60),new T.MeshBasicMaterial({map:slides[0],side:T.DoubleSide}),back-side*.14,2.65,z,g,false);screen.rotation.y=rot;screen.userData.target={type:'booth',id:b};hitTargets.push(screen);animated.push({type:'screen',object:screen,slides,phase:b});
+ const screen=mesh(new T.PlaneGeometry(4.6,1.60),new T.MeshBasicMaterial({map:slides[0],side:T.DoubleSide,color:new T.Color().setScalar(quality.value==='high'?1.35:1)}),back-side*.14,2.65,z,g,false);screen.rotation.y=rot;screen.userData.target={type:'booth',id:b};hitTargets.push(screen);animated.push({type:'screen',object:screen,slides,phase:b});
  for(const dy of [-.85,.85])box(.04,.035,4.66,back-side*.14,2.65+dy,z,M.blueLight,g,false);
  // Backlit panels and fine edge trim give each stand its own sector identity.
  for(const dz of [-2.49,2.49]){
@@ -703,7 +710,7 @@ function lobby(snap){const M=materials;
  if(!snap.grand)for(const side of [-1,1]){sofa(side*4.4,22.1,0);table(side*4.4,21.02);loungeChair(side*5.7,20.7,-side*Math.PI/2);plant(side*6.5,23.6);sign(side===-1?'MEETING LOUNGE':'VIP LOUNGE',L('Запросить встречу','Request a meeting','预约会谈'),2.25,.64,side*4.4,2.1,24.94,Math.PI,world,{type:'service',id:side===-1?'meeting':'vip'});person(side*3.8,20.5,side*Math.PI/3,world,0x536575);}
  person(0,22.9,Math.PI,world,0x25394b);for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});}
 }
-function disposeScene(){sceneEpoch++;for(const a of professionalInstances){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.mixer.getRoot());}professionalInstances=[];professionalSceneCount=0;carDemos.clear();if(!scene){modelSlots.clear();return;}for(const m of mirrors)m.dispose();mirrors=[];const ms=new Set(),gs=new Set();for(const slot of modelSlots.values()){if(slot.external){slot.root.remove(slot.external);freeModel(slot.external);}}scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}if(o.shadow?.map)o.shadow.map.dispose();});for(const g of gs)g.dispose();for(const m of ms)if(!Object.values(materials).includes(m))m.dispose();for(const t of textures)t.dispose();textures=[];geometries.clear();modelSlots.clear();scene.clear();}
+function disposeScene(){disposeCinema();sceneEpoch++;for(const a of professionalInstances){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.mixer.getRoot());}professionalInstances=[];professionalSceneCount=0;carDemos.clear();if(!scene){modelSlots.clear();return;}for(const m of mirrors)m.dispose();mirrors=[];const ms=new Set(),gs=new Set();for(const slot of modelSlots.values()){if(slot.external){slot.root.remove(slot.external);freeModel(slot.external);}}scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}if(o.shadow?.map)o.shadow.map.dispose();});for(const g of gs)g.dispose();for(const m of ms)if(!Object.values(materials).includes(m))m.dispose();for(const t of textures)t.dispose();textures=[];geometries.clear();modelSlots.clear();scene.clear();}
 // Outdoor concept plaza. Uses the same bounded pedestrian path as the atrium.
 let exterior=false,exteriorButton=null;
 function exteriorControls(s){
@@ -767,7 +774,29 @@ function outdoorPlaza(){
 function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)booth(snap,b);sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
  sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
 }
-function resize(){if(!renderer||!active)return;const r=host.getBoundingClientRect();if(!r.width||!r.height)return;const cap=quality.value==='high'?1.8:quality.value==='low'?1:1.35;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();needsResize=false;}
+// Optional cinematic post-processing: high-quality profile, with direct WebGL fallback.
+let fxModules=null,fxLoading=null,fx=null,fxFailed=false,fxSlow=0,fxLast=0,fxStarted=0;
+function disposeCinema(){if(!fx)return;for(const p of fx.passes)p.dispose?.();fx.composer.dispose();fx=null;fxSlow=0;fxLast=0;fxStarted=0;}
+function loadCinema(){
+ if(fxModules||fxLoading||fxFailed)return;
+ const root='https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/postprocessing/';
+ fxLoading=Promise.all(['EffectComposer','RenderPass','SSAOPass','UnrealBloomPass','OutputPass'].map(n=>import(root+n+'.js'))).then(mods=>{fxModules=Object.assign({},...mods);wake();}).catch(e=>{fxFailed=true;console.warn('Optional cinematic effects unavailable:',e);}).finally(()=>fxLoading=null);
+}
+function sizeCinema(){if(!fx)return;const r=host.getBoundingClientRect();const ratio=Math.min(renderer.getPixelRatio(),1.15,1280/Math.max(1,r.width),900/Math.max(1,r.height));fx.composer.setPixelRatio(ratio);fx.composer.setSize(Math.max(1,r.width),Math.max(1,r.height));}
+function renderCinema(dt,ts){
+ const wanted=quality.value==='high'&&!exterior&&!fxFailed;
+ if(!wanted){disposeCinema();renderer.toneMappingExposure=1;renderer.domElement.dataset.postfx='direct';renderer.render(scene,camera);return;}
+ if(!fxModules){loadCinema();renderer.domElement.dataset.postfx='loading';renderer.render(scene,camera);return;}
+ try{
+ if(!fx){const {EffectComposer,RenderPass,SSAOPass,UnrealBloomPass,OutputPass}=fxModules;const composer=new EffectComposer(renderer);const passes=[];fx={composer,passes,ao:null,bloom:null};const add=p=>{passes.push(p);composer.addPass(p);return p;};
+ add(new RenderPass(scene,camera));const ao=add(new SSAOPass(scene,camera,512,512,16));ao.kernelRadius=3;ao.minDistance=.0015;ao.maxDistance=.045;fx.ao=ao;
+ fx.bloom=add(new UnrealBloomPass(new T.Vector2(512,512),.16,.45,1.05));add(new OutputPass());sizeCinema();fxStarted=ts;fxLast=ts;}
+ // If the device struggles, turn off the expensive extra pass, then bloom.
+ const elapsed=ts-fxLast;fxLast=ts;if(ts-fxStarted>1800){fxSlow=elapsed>85?fxSlow+1:Math.max(0,fxSlow-2);if(fxSlow>24&&fx.ao.enabled){fx.ao.enabled=false;fxSlow=0;}else if(fxSlow>24&&fx.bloom.enabled){fx.bloom.enabled=false;fxSlow=0;}}
+ renderer.toneMappingExposure=.96;fx.composer.render(dt);renderer.domElement.dataset.postfx=fx.ao.enabled?'bloom-ssao':fx.bloom.enabled?'bloom':'color';
+ }catch(e){console.warn('Optional cinematic effects bypassed:',e);disposeCinema();fxFailed=true;renderer.setRenderTarget(null);renderer.toneMappingExposure=1;renderer.domElement.dataset.postfx='direct';renderer.render(scene,camera);}
+}
+function resize(){if(!renderer||!active)return;const r=host.getBoundingClientRect();if(!r.width||!r.height)return;const cap=quality.value==='high'?1.8:quality.value==='low'?1:1.35;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();sizeCinema();needsResize=false;}
 function draw(ts){try{drawScene(ts);}catch(e){console.warn('EXPO scene fallback',e);failed=true;disable(true);}}
 // Walkable floor is kept clear of counters, display plinths, glass and walls.
 function walkAllowed(h,x,z){if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>2.2||z<.85||z>24.15)return false;if(h===-1&&z>21.13)return false;return true;}
@@ -793,7 +822,7 @@ function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let 
  else if(viewMode==='presentation'&&s.booth>=0){const p=approachPose(s.booth);target=new T.Vector3(p.x,1.67,p.z);look=new T.Vector3(s.booth%2===0?-5:5,1.32,(s.booth<2?7:17)-.30);}
  else {const p=walkPose||s.pose;const movement=Math.hypot(walkVelocity,strafeVelocity);audioWalk(movement);walkTick+=dt*movement*7.2;const bob=motion.checked&&!reduced()?Math.sin(walkTick)*Math.min(.024,movement*.012):0;target=new T.Vector3(p.x,1.67+bob,p.z);look=new T.Vector3(target.x+Math.sin(p.yaw)*Math.cos(pitch)*8,target.y+Math.sin(pitch)*8,target.z+Math.cos(p.yaw)*Math.cos(pitch)*8);}
  camera.position.lerp(target,reduced()?1:1-Math.exp(-dt*12));if(camera.position.distanceTo(target)>10)camera.position.copy(target);const q=new T.Quaternion(),m=new T.Matrix4();m.lookAt(camera.position,look,camera.up);q.setFromRotationMatrix(m);camera.quaternion.slerp(q,reduced()?1:1-Math.exp(-dt*15));const fov=63/(s.pose.zoom||1);if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix();}
- renderer.render(scene,camera);
+ renderCinema(dt,ts);
  // Read-only browser-test coordinates of real projected wall lettering, never synthetic clicks.
  if(new URLSearchParams(location.search).get('expo-test')==='1'){
  const a=hitTargets.find(o=>o.userData.target?.type==='complex'&&o.userData.target.id===0&&o.geometry?.type==='PlaneGeometry'&&o.position.y>2);
@@ -810,7 +839,7 @@ function bindCanvas(c){c.tabIndex=0;c.setAttribute('aria-label','Interactive Web
 async function enable(){if(loading||active)return;const ticket=++generation;loading=true;failed=false;setStatus('loading');try{if(!T){T=await import('https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js');try{({Reflector}=await import('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/objects/Reflector.js'));}catch(e){console.warn('EXPO optional reflections unavailable',e);}try{const {RectAreaLightUniformsLib}=await import('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/lights/RectAreaLightUniformsLib.js');RectAreaLightUniformsLib.init();areaLightingReady=true;}catch(e){console.warn('EXPO optional area lighting unavailable',e);}}if(ticket!==generation||mode.value!=='webgl')return;if(!renderer){renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;camera=new T.PerspectiveCamera(63,1,.08,90);camera.position.set(0,1.67,1.6);host.append(renderer.domElement);bindCanvas(renderer.domElement);initMaterials();if('ResizeObserver'in window){resizeObserver=new ResizeObserver(()=>{needsResize=true;wake();});resizeObserver.observe(host);}else window.addEventListener('resize',()=>{needsResize=true;wake();});}
  active=true;host.hidden=false;fallback.hidden=true;mode.value='webgl';view.disabled=false;quality.disabled=false;motion.disabled=false;needsResize=true;sceneKey='';setStatus('ready');bridge.refresh();wake();
  }catch(e){console.warn('EXPO WebGL fallback',e);failed=true;disable(true);}finally{loading=false;}}
-function disable(error=false){exterior=false;if(exteriorButton)exteriorButton.hidden=true;stopWalk();viewMode='walk';view.value='walk';generation++;transition=null;active=false;joystick={x:0,y:0,id:null};keys.clear();if(frame)cancelAnimationFrame(frame);frame=0;host.hidden=true;fallback.hidden=false;mode.value='standard';view.disabled=true;quality.disabled=true;motion.disabled=true;setStatus(error?'error':'standard');bridge.refresh();bridge.redraw();}
+function disable(error=false){disposeCinema();exterior=false;if(exteriorButton)exteriorButton.hidden=true;stopWalk();viewMode='walk';view.value='walk';generation++;transition=null;active=false;joystick={x:0,y:0,id:null};keys.clear();if(frame)cancelAnimationFrame(frame);frame=0;host.hidden=true;fallback.hidden=false;mode.value='standard';view.disabled=true;quality.disabled=true;motion.disabled=true;setStatus(error?'error':'standard');bridge.refresh();bridge.redraw();}
 function startAudio(){if(audio)return;try{
  const A=window.AudioContext||window.webkitAudioContext;if(!A)throw Error('audio');const ctx=new A(),rand=seeded(123);
  const buf=ctx.createBuffer(2,ctx.sampleRate*5,ctx.sampleRate);
