@@ -12,7 +12,7 @@ const output=path.resolve('expo-preview');require('node:fs').mkdirSync(output,{r
 await page.evaluate(()=>document.fonts.ready);
 await page.screenshot({path:path.join(output,'home-'+viewport.width+'.png'),animations:'disabled'});
 await page.locator('#virtualTour').scrollIntoViewIfNeeded();
-assert.equal(await page.locator('#expoHud button').count(),7);
+assert.equal(await page.locator('#expoHud [data-hud]').count(),7);
 await page.locator('#expoHud [data-hud="reset"]').click();
 const zBefore=await page.evaluate(()=>tour.z);
 await page.locator('#expoHud [data-hud="forward"]').click();
@@ -23,6 +23,26 @@ await page.locator('#expoHud [data-hud="full"]').click();
 assert.equal(await page.locator('#tourShell').evaluate(e=>e.classList.contains('tour-expanded')),false);
 await page.locator('#expoHud [data-hud="reset"]').click();
 
+
+assert.equal(await page.locator('#expoHud [data-hud-extra]').count(),3);
+await page.locator('#expoHud [data-hud-extra="directory"]').click();
+await page.locator('#expoHudSection').selectOption('4');
+assert.equal(await page.evaluate(()=>window.BergerExpo.snapshot().complex),4);
+const firstHall=await page.locator('#expoHudHall option').nth(1).getAttribute('value');
+await page.locator('#expoHudHall').selectOption(firstHall);
+assert.equal(await page.locator('#tourHall').inputValue(),firstHall);
+assert.equal(await page.locator('#expoHudDirectory').isVisible(),false);
+await page.locator('#expoHud [data-hud-extra="map"]').click();
+assert.equal(await page.locator('#expoHudMap').isVisible(),true);
+const arrow=page.locator('#expoHudMap svg > path').last();
+const before=await arrow.getAttribute('transform');
+await page.locator('#expoHud [data-hud="forward"]').click();
+await page.waitForFunction(v=>document.querySelector('#expoHudMap svg > path:last-child').getAttribute('transform')!==v,before);
+await page.locator('#expoHud [data-hud-extra="hide"]').click();
+assert.equal(await page.locator('#expoHud [data-hud="forward"]').isVisible(),false);
+await page.locator('#expoHud [data-hud-extra="hide"]').click();
+assert.equal(await page.locator('#expoHud [data-hud="forward"]').isVisible(),true);
+await page.locator('#lobbyGroup').selectOption('0');
 await page.waitForTimeout(150);
 await page.locator('#tourCanvas').screenshot({path:path.join(output,'lobby-'+viewport.width+'.png'),animations:'disabled'});
 if(viewport.width<760)assert.equal(await page.locator('.expo-access').isVisible(),true);
