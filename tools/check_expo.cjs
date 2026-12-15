@@ -12,6 +12,17 @@ const output=path.resolve('expo-preview');require('node:fs').mkdirSync(output,{r
 await page.evaluate(()=>document.fonts.ready);
 await page.screenshot({path:path.join(output,'home-'+viewport.width+'.png'),animations:'disabled'});
 await page.locator('#virtualTour').scrollIntoViewIfNeeded();
+assert.equal(await page.locator('#expoHud button').count(),7);
+await page.locator('#expoHud [data-hud="reset"]').click();
+const zBefore=await page.evaluate(()=>tour.z);
+await page.locator('#expoHud [data-hud="forward"]').click();
+assert.ok(await page.evaluate(()=>tour.z)>zBefore);
+await page.locator('#expoHud [data-hud="full"]').click();
+assert.equal(await page.locator('#tourShell').evaluate(e=>e.classList.contains('tour-expanded')),true);
+await page.locator('#expoHud [data-hud="full"]').click();
+assert.equal(await page.locator('#tourShell').evaluate(e=>e.classList.contains('tour-expanded')),false);
+await page.locator('#expoHud [data-hud="reset"]').click();
+
 await page.waitForTimeout(150);
 await page.locator('#tourCanvas').screenshot({path:path.join(output,'lobby-'+viewport.width+'.png'),animations:'disabled'});
 if(viewport.width<760)assert.equal(await page.locator('.expo-access').isVisible(),true);
@@ -138,7 +149,7 @@ assert.equal(await page.locator('#tourBooths button').count(),await page.evaluat
 assert.equal(await page.evaluate(()=>halls.length),75);
 assert.equal(await page.locator('#tourCatalog button').count(),24);
 await page.locator('#tourCatalogSearch').fill('AGV');
-assert.equal(await page.locator('#tourCatalog button').count(),1);
+assert.equal(await page.locator('#tourCatalog button').count(),await page.evaluate(()=>Math.min(24,tourProducts.flatMap((products,i)=>products.filter(p=>[...p,...halls[i].name].join(' ').toLowerCase().includes('agv'))).length)));
 await page.locator('#tourCatalogSearch').fill('');
 const portal=page.locator('#tourBooths button[data-portal]').nth(1);const portalId=await portal.getAttribute('data-portal');await portal.click();
 assert.equal(await page.locator('#tourHall').inputValue(),portalId);
