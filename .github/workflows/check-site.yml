@@ -1,0 +1,26 @@
+name: Check BERGER public site
+on:
+  push:
+    branches: [main]
+    paths: ['index.html','assets/**','tools/check_site.cjs','.github/workflows/check-site.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/check_site.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: berger-site-preview
+          path: site-preview/
+          if-no-files-found: warn
+          retention-days: 7
