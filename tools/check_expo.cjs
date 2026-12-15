@@ -200,4 +200,17 @@ await gl.waitForTimeout(1000);
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-car.png')});
 await gl.locator('#tourHall').selectOption('0');
 await gl.locator('#expoCarDoors').waitFor({state:'hidden',timeout:15000});
-assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement and vehicle controls smoke test passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
+// Business desk must prepare a draft without sending mail or losing existing text.
+await gl.locator('#tourBooths [data-booth="0"]').click();
+await gl.locator('#expoBusinessDesk').waitFor({state:'visible',timeout:15000});
+await gl.locator('[name=message]').fill('Existing customer note');
+await gl.locator('[data-business-request="catalogue"]').click();
+assert.equal(await gl.locator('#role').inputValue(),'1');
+assert.equal(await gl.locator('#sector').inputValue(),'0');
+assert.match(await gl.locator('[name=message]').inputValue(),/Existing customer note/);
+assert.match(await gl.locator('[name=message]').inputValue(),/Запрос каталога/);
+await gl.locator('[data-business-request="meeting"]').click();
+assert.match(await gl.locator('[name=message]').inputValue(),/Запрос деловой встречи/);
+await gl.locator('#tourLobby').click();
+await gl.locator('#expoBusinessDesk').waitFor({state:'hidden',timeout:15000});
+assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement, vehicle and business controls smoke test passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
