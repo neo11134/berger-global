@@ -2,7 +2,10 @@ name: Check EXPO 3D
 on:
   push:
     branches: [main]
-    paths: ['expo.html', '.github/workflows/check-expo.yml', 'tools/check_expo.cjs']
+    paths: ['expo.html', 'assets/expo-immersive.js', '.github/workflows/check-expo.yml', 'tools/check_expo.cjs']
+  pull_request:
+    branches: [main]
+    paths: ['expo.html', 'assets/expo-immersive.js', '.github/workflows/check-expo.yml', 'tools/check_expo.cjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +19,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts playwright@1.52.0
       - run: npx playwright install --with-deps chromium
+      - run: node --input-type=module --check < assets/expo-immersive.js
       - run: node tools/check_expo.cjs
       - uses: actions/upload-artifact@v4
         if: always()
