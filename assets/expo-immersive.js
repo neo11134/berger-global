@@ -398,23 +398,38 @@ function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,f
  sign(L('ПЕРЕГОВОРЫ','MEETING AREA','洽谈区'),L('Запросить встречу','Request a meeting','预约会谈'),1.5,.38,side*6.70,2.0,z+2.10,rot,g,{type:'business',id:b},'light');
  const target=box(3.2,2.45,2.9,side*5,1.3,z-.30,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);target.userData.target={type:'booth',id:b};hitTargets.push(target);
 }
+// Transparent lettering applied directly to the continuous atrium wall.
+function receptionLettering(title,w,h,x,y,z,rot,parent,target=null,colour='#f4e3bc'){
+ const tex=canvasTexture((c,W,H)=>{
+  c.clearRect(0,0,W,H);c.textAlign='center';c.textBaseline='middle';c.fillStyle=colour;
+  let size=116,lines=[title];
+  const words=title.split(/\s+/);
+  const measure=()=>{c.font='600 '+size+'px Arial';return Math.max(...lines.map(line=>c.measureText(line).width));};
+  if(measure()>W-100&&words.length>1){let best=Infinity;for(let i=1;i<words.length;i++){const candidate=[words.slice(0,i).join(' '),words.slice(i).join(' ')];const score=Math.max(...candidate.map(line=>c.measureText(line).width));if(score<best){best=score;lines=candidate;}}}
+  while(measure()>W-90&&size>26)size-=2;
+  for(let i=0;i<lines.length;i++)c.fillText(lines[i],W/2,H/2+(i-(lines.length-1)/2)*size*1.12);
+ },1024,512);
+ const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide});
+ const lettering=mesh(new T.PlaneGeometry(w,h),m,x,y,z,parent,false);lettering.rotation.y=rot;
+ if(target){lettering.userData.target=target;hitTargets.push(lettering);}return lettering;
+}
 function lobby(snap){const M=materials;
  const entries=snap.entries;const rows=Math.ceil(entries.length/2),step=Math.min(5,19/Math.max(1,rows));
  if(snap.grand){
+ // Continuous wall cladding, no individual booth panels, partitions or portal frames.
+ for(const side of [-1,1]){box(.30,3.8,24.5,side*7.23,1.9,12.5,M.navy,world,false);box(.055,.055,24.4,side*7.055,3.72,12.5,M.gold,world,false);}
  // The main atrium is a directory of reception desks, never an exhibition hall.
  entries.forEach((entry,j)=>{
- const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0),w=Math.min(2.90,step*.86),back=side*7.26,desk=side*4.85;
+ const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0),w=Math.min(2.90,step*.86),back=side*7.065,desk=side*4.85;
  const target={type:'complex',id:entry.id};
- // Flush wall panels rather than freestanding pavilion walls or door frames.
- box(.10,2.50,w,back,2.23,z,M.navy,g,false);
- box(.11,.055,w,back-side*.035,3.52,z,M.gold,g,false);
- box(.055,.055,w-.12,back-side*.12,3.40,z,M.light,g,false);
- sign(entry.name,L('Раздел ','Section ','展区 ')+String(entry.id+1).padStart(2,'0'),w-.14,1.42,back-side*.075,2.66,z,rot,g,target);
+ // Large section name on the wall itself, immediately behind its reception desk.
+ receptionLettering(entry.name.toLocaleUpperCase(),w-.08,1.55,back,2.85,z,rot,g,target);
+ box(.055,.035,w*.67,back-side*.015,2.13,z,M.gold,g,false);
  // Open reception desk: white stone top, walnut front and subtle lighting.
  box(.86,1.02,w-.32,desk,.55,z,M.wood,g);
  box(.96,.075,w-.20,desk,1.10,z,M.white,g);
  box(.025,.055,w-.44,desk-side*.447,.22,z,M.light,g,false);
- sign(L('ВЫБРАТЬ РАЗДЕЛ','SELECT SECTION','选择展区'),String(entry.id+1).padStart(2,'0'),w-.46,.48,desk-side*.448,.73,z,rot,g,target,'light');
+ receptionLettering('BERGER GLOBAL',w-.46,.47,desk-side*.448,.73,z,rot,g,target,'#f5e7cc');
  const click=box(.10,1.02,w-.22,desk-side*.47,.55,z,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);click.userData.target=target;hitTargets.push(click);
  const staff=person(side*5.65,z,rot,g,0x263e50);staff.scale.setScalar(.95);animated.push({type:'person',object:staff,base:rot});
  box(.32,.23,.47,desk,1.25,z+.51,M.black,g);
