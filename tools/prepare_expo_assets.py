@@ -6,7 +6,7 @@ import json, hashlib, pathlib, urllib.request, urllib.parse, concurrent.futures
 ROOT=pathlib.Path('expo-asset-build')
 SRC=ROOT/'source'
 MODELS={'plant':'potted_plant_02','chair':'modern_arm_chair_01','table':'modern_coffee_table_01'}
-MATERIALS={'marble':'white_marble','leather':'leather_white'}
+MATERIALS={'marble':'marble_01','leather':'leather_white'}
 LIMIT=35*1024*1024
 def get(url,limit=LIMIT):
     p=urllib.parse.urlparse(url)
