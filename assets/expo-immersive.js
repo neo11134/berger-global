@@ -789,14 +789,14 @@ function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,f
 function receptionLettering(title,w,h,x,y,z,rot,parent,target=null,colour='#f4e3bc'){
  const tex=canvasTexture((c,W,H)=>{
   c.clearRect(0,0,W,H);c.textAlign='center';c.textBaseline='middle';c.fillStyle=colour;
-  let size=116,lines=[title];
+  let size=232,lines=[title];
   const words=title.split(/\s+/);
   const measure=()=>{c.font='600 '+size+'px Arial';return Math.max(...lines.map(line=>c.measureText(line).width));};
   if(measure()>W-100&&words.length>1){let best=Infinity;for(let i=1;i<words.length;i++){const candidate=[words.slice(0,i).join(' '),words.slice(i).join(' ')];const score=Math.max(...candidate.map(line=>c.measureText(line).width));if(score<best){best=score;lines=candidate;}}}
   while(measure()>W-90&&size>26)size-=2;
   for(let i=0;i<lines.length;i++)c.fillText(lines[i],W/2,H/2+(i-(lines.length-1)/2)*size*1.12);
- },1024,512);
- const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide});
+ },2048,1024);
+ const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false});
  const lettering=mesh(new T.PlaneGeometry(w,h),m,x,y,z,parent,false);lettering.rotation.y=rot;
  if(target){lettering.userData.target=target;hitTargets.push(lettering);}return lettering;
 }
@@ -950,29 +950,71 @@ function grandArchitecture(){
 }
 // Reuse existing site-owned sector artwork in real in-world media panels.
 function sectorMedia(url,w,h,x,y,z,rot,parent,target=null){
- const fallbackMat=new T.MeshBasicMaterial({color:0x173b58,side:T.DoubleSide});
+ const fallbackMat=new T.MeshBasicMaterial({color:0x173b58,side:T.DoubleSide,toneMapped:false});
  const panel=mesh(new T.PlaneGeometry(w,h),fallbackMat,x,y,z,parent,false);panel.rotation.y=rot;
  if(target){panel.userData.target=target;hitTargets.push(panel);}
  if(!url)return panel;const epoch=sceneEpoch;
- new T.TextureLoader().load(url,t=>{if(epoch!==sceneEpoch){t.dispose();return;}t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());textures.push(t);fallbackMat.map=t;fallbackMat.color.setHex(0xffffff);fallbackMat.needsUpdate=true;wake();},undefined,()=>{});
+ new T.TextureLoader().load(url,t=>{if(epoch!==sceneEpoch){t.dispose();return;}t.colorSpace=T.SRGBColorSpace;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());textures.push(t);fallbackMat.map=t;fallbackMat.color.setHex(0xffffff);fallbackMat.needsUpdate=true;wake();},undefined,()=>{});
  return panel;
 }
 function atriumFlowers(x,y,z,parent=world){
  const g=group(x,y,z,parent),M=materials,ivory=material(0xfff5e1,.82),green=material(0x42633c,.88);cyl(.075,.055,.16,0,.08,0,M.gold,g,16);const r=seeded(826);for(let n=0;n<6;n++){const a=n*2.399,dx=Math.cos(a)*.075,dz=Math.sin(a)*.075,h=.23+r()*.08;pipe([0,.12,0],[dx,h,dz],.008,green,g);for(let k=0;k<5;k++){const b=k*1.257;const petal=sphere(.033,dx+Math.cos(b)*.029,h,dz+Math.sin(b)*.029,ivory,g);petal.scale.set(1,.66,1);}}return g;
 }
+// High-resolution, unlit LED textures preserve brand colours and sharp typography.
+function ledMap(draw,w,h){
+ const limit=Math.min(renderer.capabilities.maxTextureSize,4096),scale=Math.min(1,limit/Math.max(w,h));
+ const t=canvasTexture((ctx,W,H)=>{ctx.save();ctx.scale(W/w,H/h);draw(ctx,w,h);ctx.restore();},Math.round(w*scale),Math.round(h*scale));
+ t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());return t;
+}
+function brandEmblem(c,x,y,r,color='#e7c894'){
+ c.save();c.translate(x,y);c.strokeStyle=color;c.lineWidth=r*.11;c.lineCap='round';c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();for(const k of [-.38,0,.38]){c.beginPath();c.moveTo(-r*.82,r*k);c.quadraticCurveTo(0,r*(k-.72),r*.82,r*k);c.stroke();}c.restore();
+}
+const receptionContinents=[[[.09,.29],[.16,.19],[.24,.19],[.25,.25],[.33,.24],[.31,.34],[.24,.36],[.21,.48],[.15,.42]],[[.25,.45],[.33,.46],[.36,.55],[.33,.69],[.28,.84],[.25,.68],[.22,.55]],[[.44,.25],[.49,.18],[.55,.21],[.56,.31],[.49,.37],[.44,.32]],[[.46,.40],[.57,.38],[.61,.50],[.56,.72],[.51,.77],[.46,.60],[.43,.48]],[[.56,.23],[.68,.17],[.78,.22],[.88,.18],[.94,.30],[.88,.42],[.79,.44],[.74,.56],[.69,.43],[.60,.39]],[[.78,.65],[.86,.61],[.94,.68],[.91,.79],[.82,.78]]];
+function dottedWorld(c,x,y,w,h,colour,step=12){
+ c.save();c.translate(x,y);c.fillStyle=colour;for(const poly of receptionContinents){c.save();c.beginPath();poly.forEach(([a,b],i)=>i?c.lineTo(a*w,b*h):c.moveTo(a*w,b*h));c.closePath();c.clip();for(let yy=0;yy<h;yy+=step)for(let xx=0;xx<w;xx+=step){c.beginPath();c.arc(xx,yy,step*.27,0,Math.PI*2);c.fill();}c.restore();}c.restore();
+}
 function grandMedia(){
  const M=materials;
- // Original schematic world graphic, not a geographical data map or a claim of confirmed exhibitors.
- const tex=canvasTexture((c,w,h)=>{const grad=c.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#071424');grad.addColorStop(1,'#153753');c.fillStyle=grad;c.fillRect(0,0,w,h);c.strokeStyle='#6b93ac33';c.lineWidth=1;for(let x=0;x<w;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}for(let y=0;y<h;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
- const land=[[[.11,.25],[.23,.17],[.36,.25],[.33,.36],[.25,.40],[.21,.52],[.15,.43]],[[.29,.50],[.36,.50],[.40,.63],[.34,.83],[.29,.73]],[[.47,.24],[.57,.20],[.59,.32],[.52,.40],[.46,.34]],[[.49,.42],[.61,.39],[.64,.52],[.57,.72],[.51,.64]],[[.59,.23],[.76,.18],[.91,.28],[.88,.42],[.77,.50],[.72,.40],[.63,.43]],[[.79,.65],[.89,.61],[.94,.72],[.85,.78]]];
- for(const p of land){c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h));c.closePath();c.fillStyle='#39688b66';c.fill();c.strokeStyle='#69b4e4aa';c.lineWidth=2;c.stroke();}
- c.textAlign='center';c.shadowColor='#080e18';c.shadowBlur=15;c.fillStyle='#fff4dc';c.font='600 72px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,h*.46);c.font='32px Arial';c.fillText('THE WORLD MEETS HERE',w/2,h*.61);c.shadowBlur=0;c.font='21px Arial';c.fillStyle='#dfbd82';c.fillText('12  /  '+L('КОМПЛЕКСОВ','COMPLEXES','展区')+'     ·     75  /  '+L('ПАВИЛЬОНОВ','PAVILIONS','展馆'),w/2,h*.88);},1536,512);
- box(11.25,3.60,.14,0,5.75,24.78,M.black,world,false);const backdrop=photoStone(material(0xe2d6c6,.35,.04),'light');box(6.7,3.72,.10,0,1.93,24.76,backdrop,world,false);for(const side of [-1,1]){for(let n=0;n<13;n++)box(.065,3.72,.09,side*(3.52+n*.17),1.93,24.73,M.wood,world,false);box(.055,3.72,.055,side*3.4,1.93,24.62,M.light,world,false);}box(6.7,.04,.055,0,3.79,24.63,M.light,world,false);
- const screen=mesh(new T.PlaneGeometry(11.05,3.38),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}),0,5.75,24.69,world,false);screen.rotation.y=Math.PI;
- // A previously published earth illustration, overlaid with readable original branding.
- const epoch=sceneEpoch;const im=new Image();im.onload=()=>{if(epoch!==sceneEpoch)return;const c=tex.image.getContext('2d'),w=tex.image.width,h=tex.image.height;const k=Math.max(w/im.naturalWidth,h/im.naturalHeight);c.drawImage(im,(w-im.naturalWidth*k)/2,(h-im.naturalHeight*k)/2,im.naturalWidth*k,im.naturalHeight*k);const grad=c.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(4,17,34,.86)');grad.addColorStop(.7,'rgba(4,17,34,.30)');grad.addColorStop(1,'rgba(4,17,34,.45)');c.fillStyle=grad;c.fillRect(0,0,w,h);c.fillStyle='#fff4dc';c.textAlign='center';c.font='600 72px Arial';c.strokeStyle='#e7c894';c.lineWidth=5;c.beginPath();c.arc(w/2,h*.15,38,0,Math.PI*2);c.stroke();for(const off of [-14,0,14]){c.beginPath();c.moveTo(w/2-34,h*.15+off);c.quadraticCurveTo(w/2,h*.15+off-28,w/2+34,h*.15+off);c.stroke();}c.fillText('BERGER GLOBAL EXPO',w/2,h*.36);c.font='31px Arial';c.fillText('THE WORLD MEETS HERE',w/2,h*.48);c.font='21px Arial';c.fillText('12  /  '+L('КОМПЛЕКСОВ','COMPLEXES','展区')+'     ·     75  /  '+L('ПАВИЛЬОНОВ','PAVILIONS','展馆'),w/2,h*.91);tex.needsUpdate=true;wake();};im.src='assets/earth.webp';
- for(const y of [4.03,7.47])box(11.2,.045,.045,0,y,24.64,M.gold,world,false);if(quality.value!=='low'){const pulse=group(0,0,24.60);const m=new T.MeshBasicMaterial({color:0x84cbff,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide});const arc=mesh(new T.RingGeometry(.17,.20,32),m,0,5.10,0,pulse,false);arc.rotation.y=Math.PI;animated.push({type:'mediaPulse',object:arc,base:5.10});}
- 
+ const tex=ledMap((c,w,h)=>{
+ const grad=c.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#061329');grad.addColorStop(.64,'#09284d');grad.addColorStop(1,'#064476');c.fillStyle=grad;c.fillRect(0,0,w,h);
+ // Original schematic continents and decorative network arcs; not geographic data.
+ dottedWorld(c,w*.07,h*.39,w*.86,h*.58,'#268ed8',15);
+ const horizon=c.createRadialGradient(w*.50,h*1.50,h*.68,w*.50,h*1.50,h*1.00);horizon.addColorStop(0,'#061a37');horizon.addColorStop(.87,'#0b467a');horizon.addColorStop(.95,'#54c9ff');horizon.addColorStop(1,'rgba(28,114,208,0)');c.fillStyle=horizon;c.fillRect(0,h*.53,w,h*.47);
+ c.strokeStyle='#55baffaa';c.lineWidth=3;for(const [a,b] of [[.18,.68],[.49,.76],[.71,.31],[.36,.86]]){c.beginPath();c.moveTo(w*a,h*.79);c.quadraticCurveTo(w*(a+b)/2,h*.46,w*b,h*.84);c.stroke();for(const v of [a,b]){c.beginPath();c.arc(w*v,h*.81,7,0,Math.PI*2);c.fillStyle='#b8eaff';c.fill();}}
+ brandEmblem(c,w/2,h*.14,h*.083);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffffff';c.font='700 '+Math.round(h*.145)+'px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,h*.34);c.fillStyle='#d5e6f4';c.font='600 '+Math.round(h*.056)+'px Arial';c.fillText('T H E   W O R L D   M E E T S   H E R E',w/2,h*.46);
+ },4096,1252);
+ box(11.25,3.60,.14,0,5.75,24.78,M.black,world,false);
+ const screen=mesh(new T.PlaneGeometry(11.05,3.38),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}),0,5.75,24.69,world,false);screen.rotation.y=Math.PI;
+ renderer.domElement.dataset.mainLedResolution=tex.image.width+'x'+tex.image.height;
+ const backdrop=photoStone(material(0xd0c2ae,.42,.04),'light');box(6.7,3.72,.10,0,1.93,24.76,backdrop,world,false);
+ const mural=ledMap((c,w,h)=>{c.clearRect(0,0,w,h);dottedWorld(c,w*.05,h*.04,w*.90,h*.92,'#c4a26a',15);},2048,1024);
+ const map=mesh(new T.PlaneGeometry(5.35,2.50),new T.MeshBasicMaterial({map:mural,transparent:true,depthWrite:false,toneMapped:false}),0,2.12,24.68,world,false);map.rotation.y=Math.PI;
+ const ribs=[];for(const side of [-1,1]){for(let n=0;n<13;n++)ribs.push([side*(3.52+n*.17),1.93,24.73]);box(.055,3.72,.055,side*3.4,1.93,24.62,M.light,world,false);}
+ detailInstances(.065,3.72,.09,ribs,M.gold,world);box(6.7,.04,.055,0,3.79,24.63,M.light,world,false);
+ for(const y of [4.03,7.47])box(11.2,.045,.045,0,y,24.64,M.gold,world,false);
+ for(const side of [-1,1])box(.045,3.42,.045,side*5.58,5.75,24.64,M.gold,world,false);
+}
+function premiumMainReception(grandStone,grandTop){
+ const M=materials,z=22.40,front=21.78,trim=material(0xb59058,.33,.72),cream=photoStone(material(0xe4d9c9,.39,.04),'light'),body=group();
+ // Broad central stone face, angled bronze wings, recessed plinth and thin light lines.
+ box(4.96,.97,.94,0,.60,z,grandStone,body);box(5.08,.085,1.08,0,1.12,z,grandTop,body);
+ box(3.82,.78,.045,0,.64,front+.10,cream,body,false);
+ box(4.85,.13,.85,0,.095,z,M.black,body,false);
+ for(const side of [-1,1]){
+ const wing=box(.61,.86,.12,side*2.15,.61,front+.13,trim,body);wing.rotation.y=side*.16;
+ pipe([side*1.85,.25,front+.068],[side*2.18,1.02,front+.068],.015,M.light,body);
+ box(.028,.80,.028,side*2.43,.65,front+.065,M.gold,body,false);
+ }
+ for(const y of [.23,1.05])box(4.96,.027,.035,0,y,front+.056,M.light,body,false);
+ const brand=ledMap((c,w,h)=>{c.clearRect(0,0,w,h);brandEmblem(c,w/2,h*.24,h*.17,'#89642f');c.textAlign='center';c.textBaseline='middle';c.fillStyle='#20272d';c.font='bold 112px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,h*.61);c.font='600 40px Arial';c.fillText('THE WORLD MEETS HERE',w/2,h*.83);},2048,512);
+ const logo=mesh(new T.PlaneGeometry(3.50,.70),new T.MeshBasicMaterial({map:brand,transparent:true,depthWrite:false,toneMapped:false}),0,.64,front+.071,body,false);logo.rotation.y=Math.PI;logo.userData.target={type:'service',id:'reception'};hitTargets.push(logo);
+ const click=box(4.94,.96,.035,0,.63,front+.04,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),body,false);click.userData.target=logo.userData.target;hitTargets.push(click);
+ for(const side of [-1,1]){
+ const x=side*1.05;box(.33,.025,.22,x,1.18,z,M.black,body,false);box(.055,.20,.055,x,1.28,z+.04,M.black,body,false);box(.56,.34,.055,x,1.49,z+.05,M.black,body,false);
+ box(.42,.015,.15,x,1.175,z-.24,M.grey,body,false);box(.13,.015,.18,x+side*.37,1.175,z-.22,M.white,body,false);
+ const bouquet=atriumFlowers(side*2.07,1.165,z+.03,body);bouquet.scale.setScalar(1.70);
+ }
+ contactShadow(0,z,5.45,1.48,body);
 }
 function lobby(snap){const M=materials;
  const entries=snap.entries;const grandStone=snap.grand?photoStone(material(0xb1a99a,.30,.12),'light'):M.wood,grandTop=snap.grand?photoStone(material(0xe4ded2,.27,.10),'light'):M.white;const rows=Math.ceil(entries.length/2),step=Math.min(5,19/Math.max(1,rows));
@@ -1018,12 +1060,12 @@ function lobby(snap){const M=materials;
 
  });
  }else entries.forEach((entry,j)=>{const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,x=side*5.72,w=Math.min(3.3,step*.86),rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0);box(.12,3.5,w,x,1.75,z,M.navy,g);for(const dz of [-w/2,w/2])box(.34,3.7,.16,x-side*.1,1.85,z+dz,M.gold,g);box(.30,.20,w+.2,x-side*.08,3.65,z,M.gold,g);box(.06,.08,w,x-side*.25,3.35,z,M.light,g,false);sign(entry.name,(snap.grand?L('Комплекс ','Complex ','展区 '):L('Павильон ','Pavilion ','展馆 '))+String(entry.id+1).padStart(2,'0'),w-.13,1.20,x-side*.13,2.64,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id});const enter=sign(L('ВОЙТИ','ENTER','进入'),'BERGER GLOBAL EXPO',w-.32,.58,x-side*.14,1.04,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id},'light');const doors=[-1,1].map(a=>{const panel=box(.055,1.88,w*.43,x-side*.17,1.01,z+a*w*.22,M.glass,g,false);return {panel,start:panel.position.z,direction:a,distance:w*.49};});for(const hit of hitTargets){if(hit.userData.target?.id===entry.id&&hit.userData.target?.type===(snap.grand?'complex':'portal'))hit.userData.doors=doors;}enter.position.x-=side*.05;});
- box(4.4,1.05,.91,0,.58,22.03,grandStone);for(let n=0;n<36;n++)box(.026,.85,.025,-2.14+n*.122,.59,21.56,M.gold,world,false);box(4.55,.08,1.0,0,1.15,22.03,grandTop);box(4.0,.07,.03,0,.27,21.56,M.light,world,false);
+ if(snap.grand)premiumMainReception(grandStone,grandTop);else{box(4.4,1.05,.91,0,.58,22.03,grandStone);for(let n=0;n<36;n++)box(.026,.85,.025,-2.14+n*.122,.59,21.56,M.gold,world,false);box(4.55,.08,1.0,0,1.15,22.03,grandTop);box(4.0,.07,.03,0,.27,21.56,M.light,world,false);}
  if(snap.grand){grandMedia();for(const side of [-1,1]){const lounge=group(side*3.75,0,1.15);lounge.rotation.y=side*Math.PI/6;loungeChair(0,0,0,lounge);table(side*.83,.20,lounge);atriumFlowers(side*.83,.70,.20,lounge);plant(side*6.35,.72);}}else sign('BERGER GLOBAL EXPO',L('Международный выставочный центр','International exhibition centre','国际展览中心'),8.1,1.65,0,4.4,24.94,Math.PI);
- if(snap.grand){receptionLettering('BERGER GLOBAL EXPO',5.5,.75,0,2.73,24.65,Math.PI,world,null,'#4e3925');}else sign(snap.title,L('Ресепшен · переговоры · VIP','Reception · meeting lounge · VIP','接待 · 洽谈 · VIP'),5.6,.68,0,2.6,24.93,Math.PI);
- sign(snap.grand?'BERGER GLOBAL EXPO':L('РЕСЕПШЕН','RECEPTION','接待处'),L('Деловой запрос','Business enquiry','商务咨询'),2.8,.50,0,.76,21.55,Math.PI,world,{type:'service',id:'reception'});
+ if(!snap.grand)sign(snap.title,L('Ресепшен · переговоры · VIP','Reception · meeting lounge · VIP','接待 · 洽谈 · VIP'),5.6,.68,0,2.6,24.93,Math.PI);
+ if(!snap.grand)sign(L('РЕСЕПШЕН','RECEPTION','接待处'),L('Деловой запрос','Business enquiry','商务咨询'),2.8,.50,0,.76,21.55,Math.PI,world,{type:'service',id:'reception'});
  for(const side of [-1,1]){sofa(side*4.4,22.1,0);table(side*4.4,21.02);loungeChair(side*5.7,20.7,-side*Math.PI/2);plant(side*6.5,23.6);sign(side===-1?'MEETING LOUNGE':'VIP LOUNGE',L('Запросить встречу','Request a meeting','预约会谈'),2.25,.64,side*4.4,2.1,snap.grand?24.61:24.94,Math.PI,world,{type:'service',id:side===-1?'meeting':'vip'});const waiting=person(side*3.8,20.5,side*Math.PI/3,world,0x536575,{woman:side>0,style:'smart',hair:side>0?'waves':'sidepart'});if(snap.grand&&quality.value!=='low'){visitorActivity(waiting,side<0?'briefcase':'observe');animated.push({type:'activityGuest',object:waiting,base:waiting.rotation.y});}}
- if(snap.grand){atriumActivityGuests();for(const side of [-1,1])atriumFlowers(side*1.65,1.19,22.03);if(quality.value!=='low'){for(const side of [-1,1]){const balcony=group(side*6.02,4.64,8.2+(side+1)*3.2);const guest=person(0,0,-side*Math.PI/2,balcony,side<0?0x354357:0x73695d,{woman:side>0});animated.push({type:'conversation',object:guest,base:-side*Math.PI/2,phase:side});professionalUpgrade(side<0?'executive':'consultant',guest,1.85,1.76,1,0,true);const second=person(0,2.1,-side*Math.PI/2,balcony,side<0?0xb7a18d:0x42546a,{woman:side<0,style:'blazer',hair:side<0?'ponytail':'crop'});visitorActivity(second,side<0?'phone':'documents');animateVisitorActivity(second,0);animated.push({type:'activityGuest',object:second,base:second.rotation.y});}}}const mainStaff=person(0,22.9,Math.PI,world,0x25394b);if(snap.grand){professionalUpgrade('consultant',mainStaff,1.85,1.76,1,0,true);if(quality.value!=='low'){for(const side of [-1,1]){const p=person(side*3.25,10,0,world,side<0?0x34445b:0x797267);animated.push({type:'pavilionVisitor',object:p,x:side*3.25,z:10,span:3.1,phase:side<0?.8:3.2,yaw:0});professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}}}for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});if(snap.grand)professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}
+ if(snap.grand){atriumActivityGuests();for(const side of [-1,1])palmPlanter(side*3.50,23.85,world,1.25);if(quality.value!=='low'){for(const side of [-1,1]){const balcony=group(side*6.02,4.64,8.2+(side+1)*3.2);const guest=person(0,0,-side*Math.PI/2,balcony,side<0?0x354357:0x73695d,{woman:side>0});animated.push({type:'conversation',object:guest,base:-side*Math.PI/2,phase:side});professionalUpgrade(side<0?'executive':'consultant',guest,1.85,1.76,1,0,true);const second=person(0,2.1,-side*Math.PI/2,balcony,side<0?0xb7a18d:0x42546a,{woman:side<0,style:'blazer',hair:side<0?'ponytail':'crop'});visitorActivity(second,side<0?'phone':'documents');animateVisitorActivity(second,0);animated.push({type:'activityGuest',object:second,base:second.rotation.y});}}}const mainStaff=person(0,snap.grand?23.22:22.9,Math.PI,world,0x25394b,{woman:true,style:'blazer',hair:'bun'});if(snap.grand){professionalUpgrade('consultant',mainStaff,1.85,1.76,1,0,true);if(quality.value!=='low'){for(const side of [-1,1]){const p=person(side*3.25,10,0,world,side<0?0x34445b:0x797267);animated.push({type:'pavilionVisitor',object:p,x:side*3.25,z:10,span:3.1,phase:side<0?.8:3.2,yaw:0});professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}}}for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});if(snap.grand)professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}
 }
 function disposeScene(){const scanCredit=document.getElementById('expoScanCredit');if(scanCredit)scanCredit.hidden=true;disposeCinema();sceneEpoch++;for(const a of professionalInstances){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.mixer.getRoot());}professionalInstances=[];professionalSceneCount=0;loadedFurnishings=0;carDemos.clear();if(!scene){modelSlots.clear();return;}for(const m of mirrors)m.dispose();mirrors=[];const ms=new Set(),gs=new Set();for(const slot of modelSlots.values()){if(slot.external){slot.root.remove(slot.external);freeModel(slot.external);}}scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}if(o.shadow?.map)o.shadow.map.dispose();});for(const g of gs)g.dispose();for(const m of ms)if(!Object.values(materials).includes(m))m.dispose();for(const t of textures)t.dispose();textures=[];geometries.clear();modelSlots.clear();scene.clear();}
 // Outdoor concept plaza. Uses the same bounded pedestrian path as the atrium.
