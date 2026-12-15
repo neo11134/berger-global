@@ -1,0 +1,26 @@
+[
+  {
+    "name": "plant",
+    "bytes": 3756556,
+    "meshes": 3,
+    "materials": 2
+  },
+  {
+    "name": "chair",
+    "bytes": 2701640,
+    "meshes": 1,
+    "materials": 2
+  },
+  {
+    "name": "table",
+    "bytes": 1330416,
+    "meshes": 1,
+    "materials": 1
+  },
+  {
+    "name": "reception",
+    "bytes": 1503324,
+    "meshes": 35,
+    "materials": 5
+  }
+]
