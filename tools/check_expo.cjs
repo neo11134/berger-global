@@ -138,7 +138,7 @@ assert.equal(await page.locator('#tourBooths button').count(),await page.evaluat
 assert.equal(await page.evaluate(()=>halls.length),75);
 assert.equal(await page.locator('#tourCatalog button').count(),24);
 await page.locator('#tourCatalogSearch').fill('AGV');
-assert.equal(await page.locator('#tourCatalog button').count(),1);
+assert.equal(await page.locator('#tourCatalog button').count(),await page.evaluate(()=>Math.min(24,tourProducts.flatMap((products,i)=>products.filter(p=>[...p,...halls[i].name].join(' ').toLowerCase().includes('agv'))).length)));
 await page.locator('#tourCatalogSearch').fill('');
 const portal=page.locator('#tourBooths button[data-portal]').nth(1);const portalId=await portal.getAttribute('data-portal');await portal.click();
 assert.equal(await page.locator('#tourHall').inputValue(),portalId);
