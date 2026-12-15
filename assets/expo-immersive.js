@@ -751,6 +751,25 @@ function navigationCue(x,y,z,rot,parent){
 // Real geometry is visible through the glazing. The exterior tour remains a separate scene.
 function grandEntrance(graphite,stone,bronze,warm){
  const M=materials,g=group(),sky=new T.MeshBasicMaterial({color:0xc9dfea,side:T.DoubleSide}),paving=material(0x9b9d96,.72),grass=material(0x526a4a,.95),glazing=new T.MeshPhysicalMaterial({color:0xd9edf5,roughness:.08,metalness:.08,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide,clearcoat:1,envMapIntensity:1});
+ // Approved entrance concept: layered black stone and bronze ceremonial portal.
+ const portalStone=material(0x45413c,.42,.12,{map:referenceMarble()}),trim=material(0xb59058,.32,.76),cream=material(0xd5c4aa,.85),navy=material(0x26374d,.89);
+ for(const side of [-1,1]){
+  box(.62,8.48,.65,side*5.42,4.24,.32,portalStone,g);
+  box(.15,8.46,.78,side*5.04,4.23,.38,trim,g);
+  box(.048,8.25,.04,side*5.14,4.26,.80,warm,g,false);
+  box(.12,8.46,.10,side*5.81,4.23,.68,trim,g);
+  palmPlanter(side*4.85,1.35,g,1.55);
+  const lounge=group(side*4.34,0,2.50,g);lounge.rotation.y=side*.16;
+  box(2.36,.018,1.78,0,.026,0,navy,lounge,false);
+  for(const a of [-1,1]){const chair=group(a*.64,0,.22,lounge);cushion(.86,.22,.78,0,.43,0,cream,chair);cushion(.84,.49,.20,0,.76,-.28,cream,chair);for(const b of [-1,1]){cushion(.14,.28,.72,b*.38,.56,0,cream,chair);cyl(.034,.026,.29,b*.31,.15,.25,trim,chair,12);}cushion(.34,.32,.10,0,.72,-.15,navy,chair);}
+  cyl(.36,.36,.065,0,.53,.74,trim,lounge,24);cyl(.26,.26,.49,0,.25,.74,trim,lounge,24);cyl(.12,.10,.15,0,.64,.74,cream,lounge,16);
+  for(let n=0;n<7;n++){const a=n*2.399;sphere(.073,Math.cos(a)*.12,.76+(n%2)*.045,.74+Math.sin(a)*.12,M.white,lounge);}
+ }
+ box(11.45,.46,.78,0,8.42,.34,trim,g);box(11.12,.05,.04,0,8.14,.75,warm,g,false);
+ box(10.03,1.84,.46,0,7.23,.24,portalStone,g);
+ box(10.72,.34,2.18,0,6.12,.88,trim,g);
+ box(10.43,.045,.045,0,5.92,1.94,warm,g,false);
+ for(let x=-4.5;x<=4.5;x+=1.5){box(.036,.035,1.86,x,5.93,.89,warm,g,false);cyl(.045,.045,.025,x,5.92,1.65,warm,g,12);}
  // Front wall has an opening 10.4 m wide and 6.2 m high.
  for(const side of [-1,1]){box(2.3,9,.22,side*6.35,4.5,-.10,graphite,g);box(.31,6.2,.36,side*5.2,3.10,-.01,stone,g);box(.055,6.16,.055,side*5.04,3.08,.20,warm,g,false);}
  box(10.4,2.8,.22,0,7.6,-.10,graphite,g);
@@ -761,6 +780,14 @@ function grandEntrance(graphite,stone,bronze,warm){
  for(const x of [-1.95,-.65,.65,1.95]){box(1.25,3.00,.035,x,1.54,.08,glazing,g,false);for(const dx of [-.63,.63])box(.045,3.08,.07,x+dx,1.56,.09,M.metal,g);box(.055,.37,.09,x+(x<0?.44:-.44),1.18,.15,bronze,g);}
  box(5.25,.075,.35,0,3.05,.10,M.black,g);
  box(5.28,.035,.28,0,.022,.08,bronze,g,false);
+ // Layered plaza visible through the glazing, with branded pylons and tiled paths.
+ const joints=[];for(let z=-1;z>-12;z-=1.4)for(let x=-5.6;x<=5.6;x+=1.4)joints.push([x,.012,z]);detailInstances(1.38,.006,.014,joints,materials.grey,g);
+ for(const side of [-1,1]){
+  for(const z of [-5.0,-10.0]){palmPlanter(side*4.55,z,g,1.5);box(.10,3.8,.10,side*3.9,1.9,z,bronze,g);box(.75,1.30,.09,side*3.9,2.9,z,navy,g);sign('EXPO','BERGER GLOBAL',.71,1.26,side*3.9,2.9,z+.055,0,g);}
+  for(const z of [-2.8,-4.2,-5.6]){cyl(.06,.08,.72,side*2.65,.36,z,bronze,g,12);cyl(.07,.07,.07,side*2.65,.70,z,warm,g,12);}
+  box(1.4,.28,4.1,side*3.65,.14,-8.1,portalStone,g);
+  for(let n=0;n<9;n++){const leaf=sphere(.27,side*3.65,.40,-9.85+n*.43,M.green,g);leaf.scale.set(1.65,.85,1);}
+ }
  // A compact exterior forecourt with daylight, canopy and planted borders.
  box(24,.14,18,0,-.08,-9,paving,g,false);box(24,.06,3.2,0,.005,-13.5,material(0x515b62,.83),g,false);
  for(const side of [-1,1]){box(4.0,.07,10,side*8.0,.018,-5.5,grass,g,false);box(.18,3.7,.18,side*4.8,1.85,-3.2,bronze,g);
@@ -770,8 +797,8 @@ function grandEntrance(graphite,stone,bronze,warm){
  // Distant abstract city silhouette; no actual location is implied.
  const skyline=material(0x8499a5,.9),windows=material(0x476780,.44,.18);for(let i=0;i<12;i++){const h=2.2+(i*17%7)*.55,x=-15+i*2.65;box(2.1,h,1.8,x,h/2,-16.3,skyline,g,false);const panes=[];for(let y=.45;y<h-.18;y+=.42)for(let k=0;k<4;k++)panes.push([x-.76+k*.50,y,-15.385]);detailInstances(.34,.26,.025,panes,windows,g);box(2.2,.09,1.85,x,h+.045,-16.3,materials.grey,g,false);}
  const target={type:'exitToPlaza'};
- sign('BERGER GLOBAL EXPO',L('Главный вход · внешняя территория','Main entrance · outdoor plaza','主入口 · 室外广场'),8.65,1.08,0,6.95,.09,0,g,target);
- sign(L('ВЫХОД НА ТЕРРИТОРИЮ','OUTDOOR PLAZA','前往室外广场'),L('Нажмите, чтобы выйти','Tap to go outside','点击前往室外'),4.8,.54,0,3.50,.24,0,g,target);
+ const brandTexture=canvasTexture((c,w,h)=>{c.clearRect(0,0,w,h);c.strokeStyle='#f8d49a';c.lineWidth=7;c.beginPath();c.arc(w/2,80,54,0,Math.PI*2);c.stroke();for(const offset of [-21,0,21]){c.beginPath();c.moveTo(w/2-47,80+offset);c.quadraticCurveTo(w/2,40+offset,w/2+47,80+offset);c.stroke();}c.textAlign='center';c.fillStyle='#fff0cd';c.shadowColor='#e3b66b';c.shadowBlur=12;c.font='bold 69px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,208);c.shadowBlur=0;c.font='26px Arial';c.fillStyle='#e7c894';c.fillText('T H E   W O R L D   M E E T S   H E R E',w/2,260);},1024,300);const brand=mesh(new T.PlaneGeometry(9.55,1.65),new T.MeshBasicMaterial({map:brandTexture,transparent:true,depthWrite:false}),0,7.25,.49,g,false);brand.userData.target=target;hitTargets.push(brand);
+ box(6.7,.74,.18,0,3.52,.24,trim,g);sign(L('ГЛАВНЫЙ ВХОД / ВНЕШНЯЯ ПЛОЩАДЬ','MAIN ENTRANCE / OUTDOOR PLAZA','主入口 / 室外广场'),L('MAIN ENTRANCE / OUTDOOR PLAZA','Tap to go outside','点击前往室外'),6.5,.67,0,3.52,.35,0,g,target);
  const hit=box(5.15,3.02,.04,0,1.54,.22,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);hit.userData.target=target;hitTargets.push(hit);
 }
 // Reference finish: visible grey marble even when the optional photo texture is unavailable.
