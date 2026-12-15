@@ -532,25 +532,28 @@ function installBusinessControls(help){
 // Sector-specific concept graphics, rendered as digital display textures.
 function expoDisplayTexture(snap,b,page){
  const colors=['#527f98','#6daca9','#789b66','#547994','#7479ae','#69a99c','#ad9471','#a98473','#607eaa','#669ca8','#8a81b2','#c0a16c'];
- const accent=colors[Math.max(0,snap.hallGroup)%colors.length];
+ const fit=window.BergerExpoFitting?.get(snap.hall,b);const accent=fit?['#527f98','#9baab4','#c0a16c'][fit.theme]||colors[0]:colors[Math.max(0,snap.hallGroup)%colors.length];
  const subtitle=[L('ОТРАСЛЕВОЙ ПАВИЛЬОН','INDUSTRY PAVILION','行业展馆'),L('ДЕМОНСТРАЦИОННЫЙ ЭКСПОНАТ','CONCEPT EXHIBIT','概念展品'),L('ДЕЛОВЫЕ ПЕРЕГОВОРЫ','BUSINESS ENQUIRIES','商务洽谈')][page];
  return canvasTexture((c,w,h)=>{
  const grad=c.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#081a2b');grad.addColorStop(1,'#24394c');c.fillStyle=grad;c.fillRect(0,0,w,h);
  c.strokeStyle=accent;c.lineWidth=2;for(let i=0;i<8;i++){c.globalAlpha=.10;c.beginPath();c.arc(w*.84,h*.52,45+i*29,0,Math.PI*2);c.stroke();}c.globalAlpha=1;
  c.fillStyle=accent;c.fillRect(38,42,8,h-84);c.font='600 25px Arial';c.fillText('BERGER GLOBAL EXPO  /  '+String(snap.hall+1).padStart(2,'0')+'.'+String(b+1).padStart(2,'0'),66,71);
- c.fillStyle='#f7f5ef';let title=page===0?snap.title:snap.products[b],size=66;while(size>24){c.font='600 '+size+'px Arial';if(c.measureText(title).width<w-150)break;size-=2;}c.fillText(title,66,h*.49);
- c.fillStyle=accent;c.font='600 23px Arial';c.fillText(subtitle,68,h*.68);
+ const image=fit?.media?.[page===0?'Logo':'Photo']?.img;
+ const hasImage=!!(image?.naturalWidth&&image?.naturalHeight),available=hasImage?w*.61-80:w-150;
+ if(hasImage){const W=w*.30,H=h*.63,k=Math.min(W/image.naturalWidth,H/image.naturalHeight);const dw=image.naturalWidth*k,dh=image.naturalHeight*k;c.fillStyle='#f2f4f4';c.fillRect(w*.65, h*.20,W,H);c.drawImage(image,w*.65+(W-dw)/2,h*.20+(H-dh)/2,dw,dh);}
+ c.fillStyle='#f7f5ef';let title=fit?.brand||(page===0?snap.title:snap.products[b]),size=66;while(size>22){c.font='600 '+size+'px Arial';if(c.measureText(title).width<available)break;size-=2;}c.fillText(title,66,h*.49,available);
+ c.fillStyle=accent;c.font='600 23px Arial';c.fillText(fit?L('ЛОКАЛЬНАЯ ПРИМЕРКА','LOCAL FITTING','本地预览'):subtitle,68,h*.68);
  c.fillStyle='#d2e0e6';c.font='21px Arial';c.fillText(L('Каталог · информация · запрос предложения','Catalogue · information · request quotation','目录 · 信息 · 询价'),68,h*.84);
  c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(11,11,w-22,h-22);
  },1024,384);
 }
 function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,front=side*2.73,back=side*7.13,g=group(0,0,0);
- const palette=[0x315e76,0x8b7352,0x426b65,0x43546c,0x536785,0x526d50,0x795948,0x604e74,0x35646c,0x7d6851,0x46647f,0x705568];const accent=material(palette[(Math.max(0,snap.hallGroup)+b)%palette.length],.42,.16);contactShadow(side*5,z,4.0,5.3,g);
+ const palette=[0x315e76,0x8b7352,0x426b65,0x43546c,0x536785,0x526d50,0x795948,0x604e74,0x35646c,0x7d6851,0x46647f,0x705568];const fit=window.BergerExpoFitting?.get(snap.hall,b);const accent=material(fit?([0x315e76,0x8d9ba4,0xb99c6b][fit.theme]||palette[0]):palette[(Math.max(0,snap.hallGroup)+b)%palette.length],.42,.16);contactShadow(side*5,z,4.0,5.3,g);
  box(4.35,.12,5.8,x,.06,z,M.white,g);box(.12,3.8,5.8,back,1.95,z,M.navy,g);
  for(const dz of [-2.84,2.84]){box(4.4,2.45,.09,x,1.29,z+dz,M.white,g);box(.12,3.9,.12,front,2.02,z+dz,M.gold,g);}
  box(4.45,.14,5.8,x,3.93,z,M.navy,g);box(.16,.66,5.8,front,3.56,z,accent,g);
  const rot=side===-1?Math.PI/2:-Math.PI/2;
- sign(snap.products[b],L('Стенд ','Stand ','展位 ')+String(b+1).padStart(2,'0'),5.28,.58,front-side*.09,3.55,z,rot,g,{type:'booth',id:b});
+ sign(fit?.brand||snap.products[b],(fit?L('Локальная примерка · ','Local fitting · ','本地预览 · '):L('Стенд ','Stand ','展位 '))+String(b+1).padStart(2,'0'),5.28,.58,front-side*.09,3.55,z,rot,g,{type:'booth',id:b});
  const slides=[0,1,2].map(page=>expoDisplayTexture(snap,b,page));
  box(.09,1.70,4.74,back-side*.08,2.65,z,M.black,g);
  const screen=mesh(new T.PlaneGeometry(4.6,1.60),new T.MeshBasicMaterial({map:slides[0],side:T.DoubleSide}),back-side*.14,2.65,z,g,false);screen.rotation.y=rot;screen.userData.target={type:'booth',id:b};hitTargets.push(screen);animated.push({type:'screen',object:screen,slides,phase:b});
@@ -700,7 +703,7 @@ function outdoorPlaza(){
  const entry=box(4.2,2.6,.08,0,1.3,22.91,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),world,false);entry.userData.target={type:'exteriorEntrance'};hitTargets.push(entry);
 }
 function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)booth(snap,b);sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
- sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior].join('/');renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
+ sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
 }
 function resize(){if(!renderer||!active)return;const r=host.getBoundingClientRect();if(!r.width||!r.height)return;const cap=quality.value==='high'?1.8:quality.value==='low'?1:1.35;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();needsResize=false;}
 function draw(ts){try{drawScene(ts);}catch(e){console.warn('EXPO scene fallback',e);failed=true;disable(true);}}
@@ -711,7 +714,7 @@ function approachPose(b){return {x:b%2===0?-2.02:2.02,z:(b<2?7:17)-.25,yaw:b%2==
 function syncWalk(p){bridge.guidePose(p);lastBridgePose={x:p.x,z:p.z,yaw:p.yaw};}
 function stopWalk(){walkVelocity=strafeVelocity=turnVelocity=0;walkPose=null;lastBridgePose=null;}
 function guidePose(t){const progress=Math.min(1,Math.max(0,t/34));const z=1.6+19.4*progress;const yaw=.65*Math.sin(progress*Math.PI*4);return {x:0,z,yaw,done:progress===1};}
-function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let dt=Math.min(.05,(ts-last)/1000||.016);last=ts;const s=bridge.snapshot();if(exterior&&!s.grand)exterior=false;const key=[s.hall,s.complex,s.language,quality.value,exterior].join('/');if(key!==sceneKey){const old=sceneKey;build(s);stopWalk();pitch=0;viewMode='walk';view.value='walk';camera.position.set(s.pose.x,1.67,s.pose.z);camera.lookAt(s.pose.x+Math.sin(s.pose.yaw)*8,1.67,s.pose.z+Math.cos(s.pose.yaw)*8);if(old&&!reduced())host.animate([{opacity:.32},{opacity:1}],{duration:380,easing:'ease-out'});}
+function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let dt=Math.min(.05,(ts-last)/1000||.016);last=ts;const s=bridge.snapshot();if(exterior&&!s.grand)exterior=false;const key=[s.hall,s.complex,s.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');if(key!==sceneKey){const old=sceneKey;build(s);stopWalk();pitch=0;viewMode='walk';view.value='walk';camera.position.set(s.pose.x,1.67,s.pose.z);camera.lookAt(s.pose.x+Math.sin(s.pose.yaw)*8,1.67,s.pose.z+Math.cos(s.pose.yaw)*8);if(old&&!reduced())host.animate([{opacity:.32},{opacity:1}],{duration:380,easing:'ease-out'});}
  if(needsResize)resize();if(transition){const u=Math.min(1,(ts-transition.start)/420),k=u*u*(3-2*u);for(const d of transition.doors)d.panel.position.z=d.start+d.direction*d.distance*k;if(u>=1){const next=transition.go;transition=null;next();}}
  // Frame-rate-independent movement with acceleration and continuous turning.
  if(viewMode==='walk'){const f=(keys.has('forward')?1:0)-(keys.has('back')?1:0)+(joystick.id!==null?-joystick.y:0),side=(keys.has('strafeRight')?1:0)-(keys.has('strafeLeft')?1:0)+(joystick.id!==null?joystick.x:0),r=(keys.has('left')?1:0)-(keys.has('right')?1:0);const norm=Math.max(1,Math.hypot(f,side)),speed=keys.has('fast')?2.8:1.65,desired=f/norm*speed,desiredStrafe=side/norm*speed,desiredTurn=r*1.75;
@@ -767,3 +770,5 @@ if(bridge&&host){const help=document.createElement('p');help.className='immersiv
  window.addEventListener('berger-expo-render',()=>{setStatus(active?'ready':loading?'loading':failed?'error':'standard');const s=bridge.snapshot();businessControls(s);carDemoControls(s);exteriorControls(s);wake();});
  if('IntersectionObserver' in window){observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){if(!active&&!failed&&mode.value==='webgl')enable();wake();}else if(frame){cancelAnimationFrame(frame);frame=0;}},{rootMargin:'160px'});observer.observe(host.parentElement);}else{visible=true;enable();}
 }
+
+window.addEventListener('berger-expo-brand-fit',()=>{sceneKey='';wake();});
