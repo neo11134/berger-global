@@ -20,6 +20,8 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.52.0 three@0.169.0
       - run: npx playwright install --with-deps chromium
       - run: node --input-type=module --check < assets/expo-immersive.js
+      - name: Check approved atrium first
+        run: EXPO_FOCUS=atrium node tools/check_expo.cjs
       - run: node tools/check_expo.cjs
       - uses: actions/upload-artifact@v4
         if: always()
