@@ -32,7 +32,9 @@ def inspect(row):
         if meta.get("pose_type", "").lower() != "standing":
             return None
         outfit = " ".join(str(meta.get(k, "")) for k in ("outfit_type","clothing","upper_clothing")).lower()
-        if not any(k in outfit for k in ("business","formal","suit","blazer","smart")):
+        if any(k in outfit for k in ("swimwear","underwear","sportswear","costume","nude")):
+            return None
+        if not any(k in outfit for k in ("business","formal","suit","blazer","smart","casual","shirt","jacket","coat","sweater","trousers")):
             return None
         activity = meta.get("activity","").lower()
         role = "phone" if "phone" in activity else "documents" if any(k in activity for k in ("read","document","paper")) else "observe"
@@ -46,7 +48,7 @@ def inspect(row):
 rows = [json.loads(line) for line in get("manifest/poses.jsonl").decode().splitlines() if line.strip()]
 with ThreadPoolExecutor(max_workers=4) as executor:
     candidates = [x for x in executor.map(inspect, rows) if x]
-candidates.sort(key=lambda x: (x[2]=="observe", x[0]["pose_id"]))
+candidates.sort(key=lambda x: (not any(k in str(x[1]).lower() for k in ("business","formal","suit","blazer")), x[0]["pose_id"]))
 selected = []
 seen = set()
 # Keep at most four distinct people, prioritize two per gender if available.
@@ -58,6 +60,7 @@ for sex in ("Female","Male"):
         if sum(x[0].get("sex")==sex for x in selected)>=2:
             break
         selected.append(c); seen.add(row["person_id"])
+print("Matching standing scans:",len(candidates),"selected:",len(selected))
 if not selected:
     raise RuntimeError("No matching business/formal standing scans. Do not substitute inappropriate poses.")
 
