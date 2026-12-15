@@ -1,0 +1,46 @@
+name: Build EXPO car scan
+on:
+  push:
+    branches: [expo-v37-automotive-scans]
+    paths:
+      - 'scripts/expo_import_car_scan.py'
+      - '.github/workflows/expo-car-scan.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  convert:
+    if: github.ref == 'refs/heads/expo-v37-automotive-scans'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --input-type=module --check < assets/expo-immersive.js
+      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: blender -b --python-exit-code 1 --python scripts/expo_import_car_scan.py
+      - name: Check generated GLB
+        run: |
+          python - <<'PY'
+          import json, pathlib, struct
+          p=pathlib.Path("assets/models/automotive-scans")
+          data=json.loads((p/"manifest.json").read_text())
+          f=p/"artec-car.glb"
+          assert f.stat().st_size<=8*1024*1024
+          with f.open("rb") as s:
+              magic, version, length=struct.unpack("<4sII",s.read(12))
+              assert magic==b"glTF" and version==2 and length==f.stat().st_size
+          assert data["models"][0]["license"]=="CC BY 4.0"
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expo-artec-car-scan
+          path: assets/models/automotive-scans/
+      - name: Save validated files to development branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/automotive-scans/
+          if ! git diff --cached --quiet; then
+            git commit -m "Import attributed Artec car scan for visual review"
+            git push origin HEAD:expo-v37-automotive-scans
+          fi
