@@ -296,4 +296,12 @@ assert.equal(await gl.evaluate(()=>window.BergerExpo.snapshot().grand),true);
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-exterior.png')});
 await gl.locator('#expoExterior').click();
 assert.equal(await gl.locator('#expoExterior').getAttribute('aria-pressed'),'false');
+// Explicit high profile smoke test. Block optional external assets for deterministic rendering.
+await gl.route('https://models.vinish.dev/**',r=>r.abort());await gl.route('https://vinish-models.pages.dev/**',r=>r.abort());await gl.route('https://dl.polyhaven.org/**',r=>r.abort());
+await gl.locator('#expoQuality').selectOption('high');
+await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
+await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:60000});
+await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-cinematic.png'),timeout:60000});
+await gl.locator('#expoQuality').selectOption('low');
+await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.postfx==='direct',{},{timeout:30000});
 assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement, vehicle, business and exterior checks passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
