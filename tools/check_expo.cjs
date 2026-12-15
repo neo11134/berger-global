@@ -30,6 +30,17 @@ const firstHall=await page.locator('#expoHudHall option').nth(1).getAttribute('v
 await page.locator('#expoHudHall').selectOption(firstHall);
 assert.equal(await page.locator('#tourHall').inputValue(),firstHall);
 assert.equal(await page.locator('#expoHudDirectory').isVisible(),false);
+assert.equal(await page.locator('#expoEnter3D').count(),1);
+assert.ok((await page.locator('#expoHudRoom').textContent()).trim().length>0);
+await page.locator('#tourBooths [data-booth="0"]').click();
+await page.locator('[data-scene-action="request"]').click();
+assert.equal(await page.locator('#expoSceneEnquiry').isVisible(),true);
+assert.ok((await page.locator('#expoSceneEnquiry textarea[name="message"]').inputValue()).trim().length>0);
+assert.equal(await page.locator('#expoSceneEnquiry input[type="email"]').getAttribute('required'),'');
+await page.keyboard.press('Escape');
+assert.equal(await page.locator('#expoSceneEnquiry').isVisible(),false);
+await page.locator('#expoHud [data-hud="reset"]').click();
+
 await page.locator('#expoHud [data-hud-extra="map"]').click();
 assert.equal(await page.locator('#expoHudMap').isVisible(),true);
 const arrow=page.locator('#expoHudMap svg > path').last();
