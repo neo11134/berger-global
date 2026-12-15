@@ -45,7 +45,7 @@ function initMaterials(){
  const pmrem=new T.PMREMGenerator(renderer);environment=pmrem.fromEquirectangular(env);pmrem.dispose();
 }
 // Optional CC0 photographic materials: Poly Haven, Marble 01 and Art Studio.
-const materialSource='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_marble/white_marble_';
+const materialSource='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_';
 const hdrSource='https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/art_studio_1k.hdr';
 async function realisticAssets(){if(quality.value!=='high')return;if(richMaterialMaps){applyRichMaterials();return;}if(richPending)return richPending;
 richPending=(async()=>{const loader=new T.TextureLoader().setCrossOrigin('anonymous');const names=['diff','nor_gl','rough'];const loaded=await Promise.allSettled(names.map(n=>loader.loadAsync(materialSource+n+'_1k.jpg')));if(loaded.every(x=>x.status==='fulfilled')){richMaterialMaps=loaded.map(x=>x.value);for(let i=0;i<richMaterialMaps.length;i++){const t=richMaterialMaps[i];t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(5,8);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.colorSpace=i===0?T.SRGBColorSpace:T.NoColorSpace;globalTextures.push(t);}}else for(const x of loaded)if(x.status==='fulfilled')x.value.dispose();
