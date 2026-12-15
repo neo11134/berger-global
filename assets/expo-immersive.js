@@ -457,10 +457,23 @@ function lobby(snap){const M=materials;
  box(.86,1.02,w-.32,desk,.55,z,M.wood,g);
  box(.96,.075,w-.20,desk,1.10,z,M.white,g);
  box(.025,.055,w-.44,desk-side*.447,.22,z,M.light,g,false);
+ // Recessed plinth, chamfer-like edge strips and fine joinery on the open counter.
+ box(.78,.11,w-.42,desk,.115,z,M.black,g,false);
+ box(.028,.026,w-.20,desk-side*.493,1.135,z,M.gold,g,false);
+ for(const dz of [-(w-.23)/2,(w-.23)/2])box(.91,.028,.025,desk,1.135,z+dz,M.gold,g,false);
+ // Indirect accent beneath the wall inscription; no new partitions or pavilion walls.
+ contactShadow(desk,z,1.45,w+.28,g);
+ if(quality.value==='high'){for(let n=0;n<Math.floor((w-.5)/.105);n++)box(.014,.65,.012,desk-side*.442,.57,z-(w-.5)/2+n*.105,M.gold,g,false);}
+
  receptionLettering('BERGER GLOBAL',w-.46,.47,desk-side*.448,.73,z,rot,g,target,'#f5e7cc');
  const click=box(.10,1.02,w-.22,desk-side*.47,.55,z,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);click.userData.target=target;hitTargets.push(click);
  const staff=person(side*5.65,z,rot,g,0x263e50);staff.scale.setScalar(.95);animated.push({type:'person',object:staff,base:rot});
- box(.32,.23,.47,desk,1.25,z+.51,M.black,g);
+ // Reception desktop monitor, articulated support and keyboard.
+ box(.24,.025,.31,desk,1.16,z+.51,M.metal,g,false);
+ box(.045,.15,.05,desk,1.24,z+.51,M.metal,g,false);
+ box(.055,.32,.49,desk,1.43,z+.51,M.black,g);
+ box(.006,.275,.445,desk-side*.031,1.43,z+.51,M.navy2,g,false);
+ box(.19,.012,.34,desk-side*.27,1.151,z+.51,M.black,g,false);
  });
  }else entries.forEach((entry,j)=>{const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,x=side*5.72,w=Math.min(3.3,step*.86),rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0);box(.12,3.5,w,x,1.75,z,M.navy,g);for(const dz of [-w/2,w/2])box(.34,3.7,.16,x-side*.1,1.85,z+dz,M.gold,g);box(.30,.20,w+.2,x-side*.08,3.65,z,M.gold,g);box(.06,.08,w,x-side*.25,3.35,z,M.light,g,false);sign(entry.name,(snap.grand?L('Комплекс ','Complex ','展区 '):L('Павильон ','Pavilion ','展馆 '))+String(entry.id+1).padStart(2,'0'),w-.13,1.20,x-side*.13,2.64,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id});const enter=sign(L('ВОЙТИ','ENTER','进入'),'BERGER GLOBAL EXPO',w-.32,.58,x-side*.14,1.04,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id},'light');const doors=[-1,1].map(a=>{const panel=box(.055,1.88,w*.43,x-side*.17,1.01,z+a*w*.22,M.glass,g,false);return {panel,start:panel.position.z,direction:a,distance:w*.49};});for(const hit of hitTargets){if(hit.userData.target?.id===entry.id&&hit.userData.target?.type===(snap.grand?'complex':'portal'))hit.userData.doors=doors;}enter.position.x-=side*.05;});
  box(4.4,1.05,.91,0,.58,22.03,M.wood);for(let n=0;n<36;n++)box(.026,.85,.025,-2.14+n*.122,.59,21.56,M.gold,world,false);box(4.55,.08,1.0,0,1.15,22.03,M.white);box(4.0,.07,.03,0,.27,21.56,M.light,world,false);
