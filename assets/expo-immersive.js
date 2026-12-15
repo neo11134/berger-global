@@ -263,7 +263,15 @@ case 'fitness':{B(1.24,.15,1.90,0,.35,0,M.black);for(const x of [-.51,.51])P([x,
 case 'optics':case 'jewels':case 'watch':counter();B(1.37,.46,.74,0,1.24,0,M.glass);for(let i=0;i<3;i++){const x=(i-1)*.42;const ring=mesh(new T.TorusGeometry(.10,.026,10,24),i%2?M.gold:M.metal,x,1.13,0,g);ring.rotation.x=-.9;}break;
 case 'bags':case 'shoes':case 'toys':case 'dishes':case 'art':counter();for(let i=0;i<3;i++){const x=(i-1)*.45;if(kind==='dishes'){C(.18,.12,.065,x,1.07,0,M.white);C(.10,.075,.15,x,1.18,0,tone);}else if(kind==='art'||kind==='toys'){const obj=S(.17,x,1.16,0,i%2?M.gold:tone);obj.scale.set(.75,1.3,1);}else{B(.34,.28,.28,x,1.15,0,tone);P([x-.10,1.28,0],[x-.10,1.40,0],.022);P([x-.10,1.40,0],[x+.10,1.40,0],.022);P([x+.10,1.40,0],[x+.10,1.28,0],.022);}}break;
 case 'books':counter();for(let i=0;i<7;i++)B(.10,.38+(i%3)*.08,.29,(i-3)*.17,1.22,0,i%2?tone:M.gold);break;
-case 'buildings':B(1.75,.10,2.1,0,.32,0,M.wood);for(let i=0;i<3;i++){const x=(i-1)*.50,h=.55+(i%3)*.38;B(.42,h,.65,x,.37+h/2,0,M.white);for(let j=0;j<h-.12;j+=.18)B(.34,.08,.025,x,.45+j,-.34,tone);}break;
+case 'buildings':{
+ B(1.75,.10,2.1,0,.32,0,M.wood);B(1.63,.02,1.98,0,.38,0,M.grey);
+ for(let i=0;i<3;i++){const x=(i-1)*.50,h=.55+(i%3)*.38;B(.42,h,.65,x,.39+h/2,.27,M.white);
+ for(let j=0;j<h-.12;j+=.18){B(.34,.075,.018,x,.46+j,-.06,tone);B(.018,.075,.48,x+.218,.46+j,.27,M.glass);}
+ B(.44,.035,.67,x,.40+h,.27,M.metal);}
+ B(1.59,.015,.29,0,.395,-.66,M.black);
+ for(let x=-.66;x<.7;x+=.25)B(.13,.006,.02,x,.408,-.66,M.white);
+ for(const x of [-.63,.63])for(const z of [-.25,.78]){C(.018,.018,.14,x,.47,z,M.wood);S(.095,x,.59,z,M.green);}
+ break;}
 case 'globe':counter();{const globe=S(.43,0,1.48,0,tone);const ring=mesh(new T.TorusGeometry(.47,.018,10,32),M.gold,0,1.48,0,g);ring.rotation.y=.5;}break;
 case 'terminal':counter();B(.48,.64,.31,0,1.31,0,M.black);sign(label,L('Информация','Information','信息'),.40,.41,0,1.34,-.16,Math.PI,g);break;
 default:counter();display();break;
@@ -388,6 +396,42 @@ function dentalDemonstrator(g){
  for(let i=0;i<4;i++){const x=-.66+i*.12;pipe([x,1.26,-.46],[x,1.14,-.50],.020,M.metal,g);pipe([x,1.14,-.50],[x,1.02,-.40],.010,M.rubber,g);}
  box(.24,.035,.19,.52,.37,-.75,M.black,g);
 }
+// Generic designer furniture display with individual cushions and polished frame.
+function designerFurniture(g){
+ const M=materials,sofaGroup=group(0,.20,.43,g);sofaGroup.rotation.y=Math.PI;
+ const upholstery=M.fabric;
+ box(1.75,.13,.76,0,.25,0,M.wood,sofaGroup);
+ for(const x of [-.70,.70])for(const z of [-.27,.27])box(.065,.19,.065,x,.10,z,M.gold,sofaGroup);
+ for(const x of [-.42,.42]){
+ const seat=sphere(.40,x,.43,-.04,upholstery,sofaGroup);seat.scale.set(1,.30,.87);
+ const back=sphere(.39,x,.72,.28,upholstery,sofaGroup);back.scale.set(1,.88,.31);
+ const cushion=sphere(.19,x,.67,.085,M.white,sofaGroup);cushion.scale.set(1,.9,.35);cushion.rotation.z=x*.30;
+ }
+ for(const x of [-.87,.87]){const arm=sphere(.33,x,.52,0,upholstery,sofaGroup);arm.scale.set(.30,.66,1.19);}
+ const t=group(0,.20,-.77,g);
+ cyl(.38,.38,.045,0,.43,0,M.stone,t);
+ for(let a=0;a<3;a++){const r=a*Math.PI*2/3;pipe([Math.sin(r)*.16,.41,Math.cos(r)*.16],[Math.sin(r)*.28,.025,Math.cos(r)*.28],.022,M.gold,t);}
+ box(.22,.025,.27,-.11,.47,0,M.navy,t);box(.18,.02,.22,-.095,.495,.01,M.white,t);
+ cyl(.065,.085,.12,.19,.51,.04,M.white,t);sphere(.045,.19,.59,.04,M.green,t);
+}
+// Small cutaway-style modular building on an exhibition plinth.
+function modularBuilding(g){
+ const M=materials,wall=material(0xdce0dd,.65,.04);
+ box(1.83,.08,2.48,0,.245,0,M.wood,g);box(1.60,.07,2.13,0,.32,0,M.grey,g);
+ box(1.6,1.12,.08,0,.92,1.04,wall,g);
+ box(.075,1.12,2.10,-.77,.92,0,wall,g);
+ for(const z of [-1.04,1.04])box(.10,1.12,.09,.77,.92,z,M.metal,g);
+ box(.075,.21,2.10,.77,.46,0,wall,g);box(.075,.20,2.10,.77,1.37,0,wall,g);
+ for(const z of [-.68,0,.68]){box(.022,.70,.60,.77,.92,z,M.glass,g,false);box(.035,.76,.025,.78,.92,z-.33,M.metal,g);}
+ box(.52,1.12,.075,-.53,.92,-1.04,wall,g);box(.50,1.12,.075,.53,.92,-1.04,wall,g);
+ box(.50,.90,.026,0,.82,-1.06,M.glass,g,false);box(.035,.92,.035,0,.82,-1.09,M.metal,g);
+ box(1.70,.10,2.23,0,1.52,0,M.navy,g);
+ for(let z=-.94;z<1;z+=.18)box(1.71,.015,.018,0,1.58,z,M.metal,g,false);
+ for(let y=.43;y<1.38;y+=.18){box(.01,.012,2.11,-.81,y,0,M.grey,g,false);box(1.58,.012,.01,0,y,1.09,M.grey,g,false);}
+ const bench=box(.52,.12,.58,-.40,.48,-.29,M.wood,g);box(.50,.24,.055,-.40,.61,-.02,M.fabric,g);
+ box(.39,.035,.43,.20,.67,.22,M.white,g);for(const x of [.05,.35])box(.035,.34,.035,x,.49,.22,M.metal,g);
+ for(const x of [-.78,.78]){box(.14,.08,.23,x,.37,-1.16,M.stone,g);sphere(.12,x,.50,-1.16,M.green,g);}
+}
 function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup;
  box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);
  const stand=(label)=>{box(1.37,1.24,.55,0,.8,.08,M.white,g);box(1.4,.075,.6,0,1.46,.08,M.metal,g);sign(label,L('Демонстрационная концепция','Concept exhibit','概念展品'),1.2,.64,0,1.02,-.21,Math.PI,g,null,'light');};
@@ -397,11 +441,14 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  else if(h===0&&b===1){agvDemonstrator(g);}
  else if(h===8||h===9){const train=h===8;box(1.38,.18,2.55,0,.40,0,M.black,g);box(1.42,.91,2.48,0,.94,0,M.white,g);box(1.43,.09,2.35,0,1.44,.02,M.navy,g);for(const side of [-1,1]){for(let j=0;j<4;j++)box(.025,.38,.43,side*.72,1.12,-.87+j*.56,M.navy2,g);box(.03,.13,2.35,side*.73,.66,0,M.gold,g);}box(1.22,.39,.025,0,1.14,-1.25,M.navy2,g);for(const a of [-1,1]){box(.19,.10,.03,a*.46,.61,-1.27,M.blueLight,g);for(const zz of [-.85,.85]){const wheel=cyl(train?.19:.25,train?.19:.25,.18,a*.68,.40,zz,M.rubber,g,24);wheel.rotation.z=Math.PI/2;}}if(train){for(const x of [-.51,.51])box(.09,.07,2.75,x,.24,0,M.metal,g);for(let z=-1.25;z<=1.25;z+=.32)box(1.35,.04,.08,0,.22,z,M.wood,g);}}
  else if(h===6){box(.95,.50,1.9,0,.76,0,M.green,g);box(.83,.78,.85,0,1.35,.48,M.glass,g);box(1,.08,.91,0,1.78,.48,M.green,g);for(const side of [-1,1])for(const z of [-.65,.67]){const r=z>0?.49:.32;const w=cyl(r,r,.31,side*.58,r+.21,z,M.rubber,g,28);w.rotation.z=Math.PI/2;const hub=cyl(r*.47,r*.47,.33,side*.58,r+.21,z,M.gold,g);hub.rotation.z=Math.PI/2;}}
- else if(h===7){for(const a of [-.55,.55]){box(.40,.34,1.96,a,.43,0,M.rubber,g);for(let z=-.87;z<1;z+=.16)box(.42,.06,.05,a,.62,z,M.metal,g);}box(1.31,.45,1.48,0,.85,.12,M.gold,g);box(.58,.68,.67,.29,1.4,.31,M.glass,g);const points=[[0,1.05,-.10],[-.2,2.12,-.44],[-.2,1.25,-1.02]];for(let i=0;i<2;i++)pipe(points[i],points[i+1],.105,M.gold,g);box(.51,.28,.40,-.2,1.09,-1.17,M.metal,g);}
+ else if(h===7){for(const a of [-.55,.55]){box(.40,.34,1.96,a,.43,0,M.rubber,g);for(let z=-.87;z<1;z+=.16)box(.42,.06,.05,a,.62,z,M.metal,g);}box(1.31,.45,1.48,0,.85,.12,M.gold,g);box(.58,.68,.67,.29,1.4,.31,M.glass,g);box(.65,.07,.74,.29,1.78,.31,M.gold,g);
+ for(const x of [.0,.58])for(const z of [-.01,.63])box(.035,.64,.035,x,1.43,z,M.metal,g);
+ for(const side of [-1,1]){for(const z of [-.64,0,.64]){const hub=cyl(.125,.125,.035,side*.77,.43,z,M.metal,g,16);hub.rotation.z=Math.PI/2;}box(.015,.21,.53,side*.67,.91,.17,M.black,g,false);}
+ const points=[[0,1.05,-.10],[-.2,2.12,-.44],[-.2,1.25,-1.02]];for(let i=0;i<2;i++)pipe(points[i],points[i+1],.105,M.gold,g);box(.51,.28,.40,-.2,1.09,-1.17,M.metal,g);pipe([.04,1.01,.08],[-.03,1.80,-.31],.045,M.metal,g);pipe([-.11,1.91,-.44],[-.13,1.37,-.92],.038,M.metal,g);for(let i=0;i<4;i++)box(.065,.055,.12,-.38+i*.12,.97,-1.39,M.grey,g);}
  else if(h===1||(h===50&&b===0)||(h===65&&b===0)){vehicle(false);}
- else if(h===2){sofa(0,.1,Math.PI,g);table(0,-.8,g);}
+ else if(h===2){designerFurniture(g);}
  else if(h===3&&b===0){dentalDemonstrator(g);}
- else if(h===4){box(1.6,1.13,2.15,0,.76,0,M.white,g);box(1.66,.08,2.22,0,1.38,0,M.navy,g);box(.015,.6,1.45,.81,.94,-.06,M.glass,g);box(.55,.89,.02,-.35,.72,-1.085,M.wood,g);}
+ else if(h===4){modularBuilding(g);}
  else if(h===10){const shape=new T.Shape();shape.moveTo(-.72,.99);shape.lineTo(-.72,-.44);shape.quadraticCurveTo(-.64,-1.12,0,-1.48);shape.quadraticCurveTo(.64,-1.12,.72,-.44);shape.lineTo(.72,.99);shape.closePath();const hull=mesh(new T.ExtrudeGeometry(shape,{depth:.30,bevelEnabled:true,bevelSize:.06,bevelThickness:.05,bevelSegments:2,steps:1}),M.navy,0,.45,0,g);hull.rotation.x=-Math.PI/2;box(1.20,.25,1.40,0,.78,.24,M.white,g);box(.99,.33,.84,0,1.10,.32,M.glass,g);box(1.04,.07,.87,0,1.31,.32,M.white,g);for(const a of [-.59,.59])pipe([a,.93,-.62],[a,.93,.91],.018,M.metal,g);}
  else if(h===11&&b===2){for(const x of [-.45,.45]){const panel=box(.78,.05,1.82,x,.92,0,M.navy2,g);panel.rotation.x=-.30;for(let j=0;j<5;j++){const line=box(.78,.015,.012,x,.95+j*.1,-.82+j*.32,M.metal,g);line.rotation.x=-.30;}}}
  else if(h===11&&b===3){pipe([0,.2,0],[0,2.0,0],.06,M.white,g);const rotor=group(0,2,0,g);sphere(.15,0,0,0,M.white,rotor);for(let i=0;i<3;i++){let a=i*Math.PI*2/3;pipe([0,0,0],[Math.sin(a)*.85,Math.cos(a)*.85,0],.055,M.white,rotor);}animated.push({type:'rotor',object:rotor});}
