@@ -20,7 +20,7 @@ await page.waitForTimeout(100);
 await page.locator('#studioCanvas').screenshot({path:path.join(output,'studio-'+viewport.width+'.png'),animations:'disabled'});
 // Exercise each sector-specific mesh and capture all six halls on desktop.
 const meshes=await page.evaluate(()=>{const saved=tourFaces,counts=[];try{for(let h=0;h<6;h++)for(let b=0;b<4;b++){tourFaces=[];tourDetailedExhibit(h,b,0,0);counts.push({h,b,n:tourFaces.length,finite:tourFaces.every(f=>f.v.every(p=>p.every(Number.isFinite)))});}return counts;}finally{tourFaces=saved;}});
-assert.equal(meshes.length,24);assert.ok(meshes.every(m=>m.n>20&&m.finite));
+assert.equal(meshes.length,24);assert.ok(meshes.every(m=>m.n>20&&m.finite),JSON.stringify(meshes.filter(m=>m.n<=20||!m.finite)));
 if(viewport.width===1280){for(let i=0;i<6;i++){await page.locator('#tourHall').selectOption(String(i));await page.locator('#tourBooths button').first().click();await page.waitForTimeout(100);await page.locator('#tourCanvas').screenshot({path:path.join(output,'pavilion-'+i+'.png'),animations:'disabled'});}await page.locator('#tourLobby').click();}
 
 
@@ -140,6 +140,19 @@ assert.ok(await page.evaluate(()=>tour.z>1.6));
 await page.locator('#tourBooths button').nth(2).click();
 assert.equal(await page.locator('#tourDetail').isVisible(),true);
 assert.equal(await page.evaluate(()=>tour.booth),2);
+await page.locator('#tourInspect').click();
+assert.equal(await page.locator('#tourScreenInfo').isVisible(),true);
+assert.equal(await page.locator('#tourZoom').inputValue(),'130');
+await page.locator('#tourInfoClose').click();
+assert.equal(await page.locator('#tourScreenInfo').isVisible(),false);
+await page.locator('#tourFull').click();
+assert.equal(await page.locator('#tourShell').evaluate(el=>el.classList.contains('tour-expanded')),true);
+await page.keyboard.press('Escape');
+assert.equal(await page.locator('#tourShell').evaluate(el=>el.classList.contains('tour-expanded')),false);
+await page.locator('#tourZoom').fill('160');
+assert.equal(await page.locator('#tourZoomValue').textContent(),'160%');
+await page.waitForFunction(()=>!tourEase&&Math.abs(tourPose.zoom-1.6)<.01);
+
 await page.locator('[data-lang=en]').click();
 assert.equal(await page.locator('#tourProduct').textContent(),'Materials');
 await page.locator('#tourAsk').click();
