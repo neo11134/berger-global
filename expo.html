@@ -118,6 +118,53 @@ function tourModel(hall,index,cx,cz){
 }
 
 
+
+// Sector-specific exhibits. Generic conceptual objects, not actual supplier models.
+function tourDetailedExhibit(hall,index,cx,cz){
+ const steel=['#8396a3','#506372','#c5d0d7'],dark=['#263949','#152634','#425968'],white=['#e8edef','#b8c5cc','#fefefe'],gold=['#c2a16b','#927449','#e2c99e'],blue=['#3173a0','#1b486a','#80b3d2'],green=['#5f988e','#39746b','#aad1c6'],orange=['#d99a45','#b66e2d','#f6c277'];
+ const B=(x,y,z,w,h,d,c)=>tourBox(cx+x,y,cz+z,w,h,d,c);
+ const T=(a,b,r,c,n=12)=>tourTube([cx+a[0],a[1],cz+a[2]],[cx+b[0],b[1],cz+b[2]],r,c,n);
+ const base=()=>B(-1.04,.10,-1.62,2.08,.14,3.24,steel);
+ const screen=(x,y,z,w,h)=>{B(x,y,z,w,h,.10,dark);B(x+.04,y+.05,z-.012,w-.08,h-.10,.025,blue);for(let i=0;i<3;i++)B(x+.09,y+.13+i*.12,z-.024,w*.6,.035,.01,white);};
+ // Distinct replacements for categories previously sharing a generic model.
+ if(hall===0&&index===3){base();B(-.92,.25,-1.4,1.84,.65,2.8,steel);for(let z=-1.24;z<1.4;z+=.18)T([-.80,.98,z],[.80,.98,z],.065,steel,8);for(const z of [-.9,.45]){B(-.25,1.05,z,.5,.28,.46,orange);B(-.86,.24,z,.10,1.9,.12,dark);B(.76,.24,z,.10,1.9,.12,dark);B(-.86,2.05,z,1.72,.10,.12,orange);}screen(.10,1.35,1.03,.68,.48);return;}
+ if(hall===1&&index===3){base();B(-.72,.24,-1.0,1.44,.15,2,dark);for(const x of [-.62,.52])for(const z of [-.9,.75])T([x-.09,.25,z],[x+.09,.25,z],.13,dark);B(-.58,.39,-.85,1.16,.85,1.70,blue);for(let y=.49;y<1.19;y+=.23)B(-.5,y,-.87,1.0,.07,.03,steel);T([0,1.25,.25],[0,2.0,.25],.09,steel);screen(-.59,1.85,.13,1.18,.73);B(.65,1.0,-.7,.32,.45,.65,white);return;}
+ if(hall===2&&index===3){base();for(const z of [-1.25,.45]){B(-.87,.24,z,.38,1.85,1.02,gold);for(let y=.55;y<1.8;y+=.44){B(-.47,y,z,.94,.06,1.02,white);B(-.40,y+.07,z+.13,.34,.30,.34,green);}B(-.87,2.05,z,1.34,.10,1.02,gold);}T([.45,.25,0],[.45,.89,0],.07,dark);T([.45,.89,0],[.45,.97,0],.48,gold);return;}
+ if(hall===3&&index===3){base();B(-.95,.24,.70,1.9,.16,.76,white);for(const x of [-.85,.75])B(x,.24,.78,.10,.99,.10,steel);B(-.95,1.20,.70,1.9,.10,.76,white);screen(-.62,1.40,.89,1.24,.82);B(-.46,1.32,.82,.92,.07,.40,steel);T([0,.24,-.58],[0,.76,-.58],.11,steel);T([0,.76,-.58],[0,.91,-.58],.47,green);B(-.43,.91,-.96,.86,.54,.12,green);return;}
+ if(hall===4&&index===1){base();for(let i=0;i<5;i++){B(-.9+i*.35,.24,-1.25,.25,1.25+i*.12,1.16,[gold,white,steel,green,blue][i]);}for(let y=.28;y<1.65;y+=.24)B(-.83,y,.24,1.66,.12,1.04,y>.9?steel:gold);return;}
+ if(hall===4&&index===2){base();B(-.87,.24,-1.25,1.74,1.28,1.1,white);for(let i=0;i<2;i++){const z=-.98+i*.47;T([-.88,.96,z],[ -.96,.96,z],.32,dark,16);for(let j=0;j<4;j++){const a=j*Math.PI/2;T([-.98,.96,z],[-.98,.96+.23*Math.cos(a),z+.23*Math.sin(a)],.035,steel);}}T([0,1.52,-.72],[0,2.25,-.72],.25,steel);T([0,2.25,-.72],[0,2.25,.86],.25,steel);B(-.54,.24,.48,1.08,.90,.78,blue);screen(-.38,.67,.43,.76,.35);return;}
+ if(hall===4&&index===3){base();B(-.9,.24,-1.4,1.8,.12,2.8,white);for(let i=0;i<3;i++){B(-.77+i*.49,.36,-.9+i*.35,.39,.45+i*.46,.70,white);for(let y=.49;y<.76+i*.46;y+=.22)B(-.78+i*.49,y,-.91+i*.35,.40,.08,.02,blue);}for(const z of [-1.12,1.05])T([.72,.36,z],[.72,.65,z],.10,green);B(-.93,.36,1.15,1.86,.05,.16,gold);return;}
+ if(hall===5&&index===1){base();B(-.88,.24,-1.22,1.76,.86,2.44,white);B(-.8,1.10,-1.14,1.6,.08,2.28,green);for(const z of [-.9,-.35,.2,.75]){B(-.66,1.18,z,.50,.07,.30,dark);for(let i=0;i<4;i++)B(.02+i*.16,1.18,z,.085,.12,.19,gold);}screen(-.49,1.36,.91,.98,.62);return;}
+ if(hall===5&&index===2){base();T([0,.24,.25],[0,2.38,.25],.08,steel);T([0,2.30,.25],[0,2.55,.25],.20,blue);for(const z of [-1.06,1.05]){B(-.76,.24,z,1.52,.62,.48,white);for(const x of [-.52,.42]){B(x,.86,z+.10,.20,.16,.24,blue);T([x+.10,1.02,z+.22],[x+.10,1.32,z+.22],.025,dark);}}return;}
+ if(hall===5&&index===3){base();B(-.95,.24,.55,1.9,.15,.87,white);for(const x of [-.85,.75])B(x,.24,.65,.10,.96,.10,steel);B(-.95,1.20,.55,1.9,.09,.87,white);screen(-.89,1.37,.90,.83,.62);screen(.07,1.37,.90,.83,.62);B(-.64,1.30,.65,1.28,.05,.26,dark);T([0,.24,-.65],[0,.76,-.65],.11,steel);T([0,.76,-.65],[0,.91,-.65],.40,blue);return;}
+ tourModel(hall,index,cx,cz);
+ // More readable details on the existing basic models.
+ if(hall===0&&index===0){B(-.58,.3,-1.38,.32,.34,.28,dark);for(let i=0;i<3;i++)B(-.54,.43+i*.06,-1.39,.06,.025,.02,green);}
+ if(hall===0&&index===1){for(const x of [-.66,.44])B(x,.48,-1.11,.22,.07,.025,white);for(const x of [-.7,.55])B(x,.51,1.09,.15,.055,.025,orange);}
+ if(hall===1){for(const side of [-1,1]){B(side*.72-.07,1.02,-.58,.14,.12,.26,dark);B(side*.858-.012,.89,.23,.024,.035,.24,steel);}for(const x of [-.72,.42])B(x,.69,1.62,.30,.09,.025,orange);}
+ if(hall===3&&index===0){T([.57,.35,-.65],[.57,1.27,-.65],.055,steel);T([.57,1.27,-.65],[.12,1.30,-.45],.055,steel);B(-.10,1.25,-.64,.52,.09,.37,white);}
+}
+function tourSectorArchitecture(hall){
+ const steel=['#8195a3','#4d6372','#bdcbd5'],navy=['#25485f','#142f45','#53819d'],gold=['#bb9b67','#8f744c','#e3cda9'],white=['#e6edef','#b9c9d2','#ffffff'];
+ const accents=['#dca255','#86abc4','#c7aa83','#83b5ac','#c3a16b','#8aa6d8'];
+ const accent=accents[hall];
+ // A distinct entrance spine and repeating architectural rhythm per hall.
+ for(let z=2;z<25;z+=5){
+  for(const s of [-1,1]){
+   const x=s<0?-2.65:2.5;
+   if(hall===0){tourBox(x,3.7,z,.14,.85,.14,steel);tourBox(x-.10,4.0,z-.10,.34,.12,.34,[accent,accent,'#f9d99b']);}
+   if(hall===1){tourBox(x,4.16,z,.13,.12,2.4,navy);tourBox(x+.01,4.11,z,.10,.045,2.4,white);}
+   if(hall===2){for(let j=0;j<4;j++)tourBox(x+j*.13*(s<0?-1:1),3.7,z,.055,.80,1.5,gold);}
+   if(hall===3){tourBox(x,4.18,z,.20,.10,1.8,white);tourBox(x+.04,4.12,z,.12,.05,1.8,[accent,accent,'#d9f9ef']);}
+   if(hall===4){tourBox(x,3.8,z,.14,.72,.14,steel);tourTube([x,4.48,z],[x+s*.75,3.92,z+.6],.045,gold,8);}
+   if(hall===5){tourBox(x,4.28,z,.12,.10,2.2,navy);tourBox(x+.03,4.22,z,.06,.06,2.2,[accent,accent,'#c7e6ff']);}
+  }
+ }
+ for(const s of [-1,1])for(let z=1;z<25;z+=4){
+  const x=s*2.35; tourQuad([[x,.013,z],[x+.07,.013,z],[x+.07,.013,z+2.7],[x,.013,z+2.7]],accent);
+ }
+}
+
 function tourBuildLobby(){
  const white=['#e9edf0','#b6c8d3','#fafcfe'],metal=['#8197a6','#566d7c','#bed0dc'],navy=['#173c56','#0d263b','#366c8b'],gold=['#c5a26c','#9f8050','#e8ca91'],glass='rgba(120,174,203,.30)';
  // Atrium with glazed side panels, skylights, floor bands and six entrances.
@@ -169,6 +216,7 @@ function tourBuild(){
  tourQuad([[-2.8,2.5,24.92],[2.8,2.5,24.92],[2.8,4,24.92],[-2.8,4,24.92]],'#123653',{sign:'BERGER GLOBAL EXPO'});
  // Architectural wayfinding and aisle-edge light strips.
  for(let z=0;z<25;z+=2.5)for(const x of [-2.42,2.42])tourQuad([[x,.007,z],[x+.055,.007,z],[x+.055,.007,z+2.5],[x,.007,z+2.5]],'#f6f7ed');
+ tourSectorArchitecture(tour.hall);
  // Booths, counters, support columns, display panels and overhead signage.
  boothLocations.forEach((b,i)=>{
   const left=b.side<0,x0=left?-7.15:2.7,x1=left?-2.7:7.15,z0=b.z-3,z1=b.z+3;
@@ -190,7 +238,7 @@ function tourBuild(){
   tourBox(counter,.1,b.z-1,.85,1.02,2,white);
   tourBox(counter-.07,1.12,b.z-1.08,.99,.1,2.16,blue);
   const px=left?-5.45:5.45;
-  tourModel(tour.hall,i,px,b.z);
+  tourDetailedExhibit(tour.hall,i,px,b.z);
   // Slim illuminated canopy and translucent glass wing, open to the aisle.
   tourBox(x0+.12,3.95,z0+.1,x1-x0-.24,.10,5.8,[accent,accent,'#edf6fc']);
   tourBox(x0+.20,3.83,z0+.18,x1-x0-.40,.055,.10,['#e9fbff','#a2d9ed','#ffffff']);
@@ -324,7 +372,7 @@ function studioBuild(){
   tourBox(-3.1,3.10,-1.7,6.2,.12,.12,brand);tourBox(-2.2,3.05,-1.7,4.4,.05,.10,['#e7f6ff','#b3d5ec','#fff']);
   tourBox(-3.1,0,-1.72,.10,3.15,.10,trim);tourBox(3.0,0,-1.72,.10,3.15,.10,trim);
   // Exhibits remain deliberately generic, not a manufacturer's real product.
-  tourModel(cfg.hall,cfg.product,-.4,-.05);
+  tourDetailedExhibit(cfg.hall,cfg.product,-.4,-.05);
   if(cfg.counter){tourBox(1.7,0,-2.05,1.18,1.02,.66,brand);tourBox(1.64,1.02,-2.10,1.30,.09,.76,white);}
   if(cfg.shelf){for(let y=.4;y<2.1;y+=.52){tourBox(-2.98,y,back-.57,.63,.08,.54,trim);tourBox(-2.88,y+.09,back-.49,.29,.26,.29,brand);}tourBox(-2.98,0,back-.57,.07,2.0,.07,trim);}
   if(cfg.meeting){tourTube([2.10,.10,.55],[2.10,.76,.55],.08,trim);tourTube([2.10,.76,.55],[2.10,.82,.55],.46,white);for(const z of [-.20,1.25]){tourBox(1.87,.36,z-.19,.46,.12,.46,brand);tourBox(1.87,.48,z+(z<0?-.19:.20),.46,.50,.08,brand);for(const x of [1.9,2.26])tourBox(x,0,z,.06,.36,.06,trim);}}

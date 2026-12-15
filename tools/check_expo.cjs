@@ -18,6 +18,11 @@ else assert.equal(await page.locator('.expo-access').isVisible(),false);
 await page.locator('#studioCanvas').scrollIntoViewIfNeeded();
 await page.waitForTimeout(100);
 await page.locator('#studioCanvas').screenshot({path:path.join(output,'studio-'+viewport.width+'.png'),animations:'disabled'});
+// Exercise each sector-specific mesh and capture all six halls on desktop.
+const meshes=await page.evaluate(()=>{const saved=tourFaces,counts=[];try{for(let h=0;h<6;h++)for(let b=0;b<4;b++){tourFaces=[];tourDetailedExhibit(h,b,0,0);counts.push({h,b,n:tourFaces.length,finite:tourFaces.every(f=>f.v.every(p=>p.every(Number.isFinite)))});}return counts;}finally{tourFaces=saved;}});
+assert.equal(meshes.length,24);assert.ok(meshes.every(m=>m.n>20&&m.finite));
+if(viewport.width===1280){for(let i=0;i<6;i++){await page.locator('#tourHall').selectOption(String(i));await page.locator('#tourBooths button').first().click();await page.waitForTimeout(100);await page.locator('#tourCanvas').screenshot({path:path.join(output,'pavilion-'+i+'.png'),animations:'disabled'});}await page.locator('#tourLobby').click();}
+
 
 assert.equal(await page.locator('#expoJourney article').count(),4);
 await page.locator('#expoDirectory summary').click();
