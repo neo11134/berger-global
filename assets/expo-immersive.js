@@ -28,6 +28,9 @@ function initMaterials(){
  stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.repeat.set(8,16);
  const wood=canvasTexture((c,w,h)=>{const r=seeded(12);c.fillStyle='#80614a';c.fillRect(0,0,w,h);for(let i=0;i<220;i++){c.beginPath();const x=r()*w;c.moveTo(x,0);c.bezierCurveTo(x+7,h*.3,x-12,h*.7,x,h);c.strokeStyle=r()>.5?'#9b795a66':'#513b2b55';c.lineWidth=.5+r()*2;c.stroke();}},256,512,true);wood.wrapS=wood.wrapT=T.RepeatWrapping;wood.repeat.set(3,1);
  materials={stone:material(0xffffff,.29,.12,{map:stone,envMapIntensity:.85}),navy:material(0x102b40,.38,.16),navy2:material(0x18394f,.48,.12),gold:material(0xc3a475,.25,.78),white:material(0xece9e2,.55,.04),grey:material(0x74818a,.5,.22),black:material(0x17232b,.4,.18),glass:new T.MeshPhysicalMaterial({color:0xbad7e4,roughness:.13,metalness:.1,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}),wood:material(0xffffff,.57,.03,{map:wood}),fabric:material(0x536d78,.9),green:material(0x3e7054,.9),light:new T.MeshStandardMaterial({color:0xfff0d7,emissive:0xffdcb0,emissiveIntensity:2.4,roughness:.45}),blueLight:new T.MeshStandardMaterial({color:0x9bd3f4,emissive:0x69c2ff,emissiveIntensity:1.6}),rubber:material(0x202527,.86),metal:material(0xb7c4c9,.26,.7)};
+ // Subtle procedural normal detail for painted panels and brushed metal.
+ const micro=canvasTexture((c,w,h)=>{const a=c.createImageData(w,h),r=seeded(281);for(let i=0;i<a.data.length;i+=4){a.data[i]=128+Math.round((r()-.5)*18);a.data[i+1]=128+Math.round((r()-.5)*18);a.data[i+2]=255;a.data[i+3]=255;}c.putImageData(a,0,0);},128,128,true);micro.colorSpace=T.NoColorSpace;micro.wrapS=micro.wrapT=T.RepeatWrapping;micro.repeat.set(3,3);
+ for(const key of ['white','navy','metal','gold']){materials[key].normalMap=micro;materials[key].normalScale.set(.12,.12);materials[key].needsUpdate=true;}
  const env=canvasTexture((c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#edf5ff');g.addColorStop(.4,'#a8b5c3');g.addColorStop(.53,'#344e61');g.addColorStop(1,'#171f27');c.fillStyle=g;c.fillRect(0,0,w,h);for(let i=0;i<8;i++){c.fillStyle=i%2?'#fff1d2':'#f6fbff';c.fillRect(i*w/8+20,h*.12,38,h*.22);}c.fillStyle='#ccdce7';c.fillRect(w*.1,h*.4,w*.3,h*.08);},1024,512,true);env.mapping=T.EquirectangularReflectionMapping;
  const pmrem=new T.PMREMGenerator(renderer);environment=pmrem.fromEquirectangular(env);pmrem.dispose();
 }
@@ -68,6 +71,59 @@ function person(x,z,rot=0,parent=world,coat=0x46525c){
 function gait(g,phase,strength){const a=g.userData.gait;if(!a)return;for(let i=0;i<2;i++){const v=Math.sin(phase+i*Math.PI)*strength;a.legs[i].rotation.x=v;a.arms[i].rotation.x=-v*.65;}}
 function polishedFloor(){if(!Reflector||quality.value==='low'||(quality.value==='auto'&&matchMedia('(pointer:coarse)').matches))return;const size=quality.value==='high'?1024:512;const mirror=new Reflector(new T.PlaneGeometry(4.44,23.7),{textureWidth:size,textureHeight:size,color:0x9ca8af,clipBias:.003,multisample:0});mirror.rotation.x=-Math.PI/2;mirror.position.set(0,.022,12.5);mirror.material.transparent=true;mirror.material.depthWrite=false;const fs=mirror.material.fragmentShader;mirror.material.fragmentShader=fs.replace(/gl_FragColor\s*=\s*vec4\(([^;]*),\s*1\.0\s*\)\s*;/,'gl_FragColor = vec4($1, 0.30);');if(mirror.material.fragmentShader===fs){mirror.dispose();return;}mirror.renderOrder=1;world.add(mirror);mirrors.push(mirror);}
 function contactShadow(x,z,w,d,parent=world){const tex=canvasTexture((c,W,H)=>{const a=c.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2);a.addColorStop(0,'rgba(12,21,30,.30)');a.addColorStop(.5,'rgba(12,21,30,.12)');a.addColorStop(1,'rgba(12,21,30,0)');c.fillStyle=a;c.fillRect(0,0,W,H);},128,128);const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});const o=mesh(new T.PlaneGeometry(w,d),m,x,.027,z,parent,false);o.rotation.x=-Math.PI/2;}
+
+// Architectural detail pass: small-scale construction features, not new obstacles.
+// Repeated static elements use one draw call per material and cast no extra shadows.
+function detailInstances(w,h,d,positions,mat,parent=world){
+ if(!positions.length)return;
+ const o=new T.InstancedMesh(new T.BoxGeometry(w,h,d),mat,positions.length);
+ const matrix=new T.Matrix4();positions.forEach((p,i)=>{matrix.makeTranslation(p[0],p[1],p[2]);o.setMatrixAt(i,matrix);});
+ o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.receiveShadow=true;parent.add(o);return o;
+}
+function cinematicArchitecture(isLobby){
+ const M=materials,h=isLobby?9:6.4;
+ const joint=material(0x69757a,.82,.04),trim=material(0x879294,.37,.45);
+ const dark=material(0x26323b,.58,.22);
+ const seams=[],cross=[],panels=[],fasteners=[],louvers=[],recesses=[],lamps=[];
+ for(const side of [-1,1]){
+  // Porcelain joints and brushed perimeter skirting.
+  box(4.78,.008,.018,side*4.92,.008,12.5,joint,world,false);
+  for(let z=1.2;z<24.5;z+=1.2)seams.push([side*4.94,.008,z]);
+  for(let x=3.6;x<7.3;x+=1.2)cross.push([side*x,.008,12.5]);
+  box(.035,.22,24.7,side*7.42,.22,12.5,trim,world,false);
+  box(.023,.018,24.7,side*7.40,.34,12.5,M.light,world,false);
+  // Wall-panel expansion joints and HVAC grilles above the exhibits.
+  for(let z=1.5;z<24.5;z+=1.5)panels.push([side*7.445,1.65,z]);
+  for(let z=3.8;z<24;z+=6){
+   box(.055,.34,1.18,side*7.37,h-.91,z,dark,world,false);
+   for(let j=0;j<7;j++)louvers.push([side*7.33,h-1.04+j*.043,z]);
+  }
+  for(let z=2.2;z<24;z+=4.5){
+   for(const x of [side*3.1,side*5.6]){
+    recesses.push([x,h-.37,z]);
+    lamps.push([x,h-.405,z]);
+   }
+  }
+  // Fine fixing plates on the lower metal ribs.
+  for(let z=1;z<25;z+=4)for(const y of [.48,1.05])fasteners.push([side*7.07,y,z]);
+ }
+ detailInstances(4.65,.004,.012,seams,joint);
+ detailInstances(.012,.004,24.5,cross,joint);
+ detailInstances(.012,2.50,.009,panels,joint);
+ detailInstances(.025,.027,.88,louvers,trim);
+ detailInstances(.32,.08,.32,recesses,dark);
+ detailInstances(.20,.025,.20,lamps,M.light);
+ detailInstances(.028,.07,.07,fasteners,M.metal);
+ // Warm, localized indirect lighting for the atrium and pavilion ends.
+ // Keep the low and balanced profiles free of additional dynamic lights.
+ if(quality.value==='high'){
+  for(const z of [5.2,19.5]){
+   const light=new T.PointLight(0xffe6c9,13,9,2);
+   light.position.set(0,h-1.25,z);scene.add(light);
+  }
+ }
+}
+
 function architecture(isLobby){const h=isLobby?9.0:6.4,M=materials;
  const floor=box(15,.16,25,0,-.08,12.5,M.stone);floor.receiveShadow=true;
  box(15,.18,25,0,h+.09,12.5,M.white,world,false);
@@ -247,7 +303,7 @@ function lobby(snap){const M=materials;
  person(0,22.9,Math.PI,world,0x25394b);for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});}
 }
 function disposeScene(){sceneEpoch++;if(!scene){modelSlots.clear();return;}for(const m of mirrors)m.dispose();mirrors=[];const ms=new Set(),gs=new Set();for(const slot of modelSlots.values()){if(slot.external){slot.root.remove(slot.external);freeModel(slot.external);}}scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}if(o.shadow?.map)o.shadow.map.dispose();});for(const g of gs)g.dispose();for(const m of ms)if(!Object.values(materials).includes(m))m.dispose();for(const t of textures)t.dispose();textures=[];geometries.clear();modelSlots.clear();scene.clear();}
-function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];architecture(snap.hall===-1);if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)booth(snap,b);sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);}
+function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)booth(snap,b);sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);}
  sceneKey=[snap.hall,snap.complex,snap.language,quality.value].join('/');renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
 }
 function resize(){if(!renderer||!active)return;const r=host.getBoundingClientRect();if(!r.width||!r.height)return;const cap=quality.value==='high'?1.8:quality.value==='low'?1:1.35;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();needsResize=false;}
