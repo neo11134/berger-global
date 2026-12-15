@@ -918,7 +918,7 @@ function outdoorPlaza(){
  box(52,.16,48,0,-.12,12,grass,world,false);
  box(42,.06,8,0,-.025,-3,asphalt,world,false);
  box(5.2,.08,24,0,.005,12,paving,world,false);
- for(let z=1;z<23;z+=1.2)box(5.15,.008,.018,0,.05,z,M.grey,world,false);
+ const joints=[];for(let z=1;z<23;z+=1.2)joints.push([0,.05,z]);detailInstances(5.15,.008,.018,joints,M.grey);const crossJoints=[];for(let z=1.6;z<22;z+=1.2)for(const x of [-1.3,0,1.3])crossJoints.push([x,.05,z]);detailInstances(.014,.007,1.18,crossJoints,M.grey);
  for(let x=-20;x<=20;x+=2.4)box(1.2,.007,.065,x,.018,-2.8,whiteLine,world,false);
  for(const side of [-1,1]){
   box(11,.06,18,side*9.5,-.015,10.5,asphalt,world,false);
@@ -932,10 +932,11 @@ function outdoorPlaza(){
    box(1.48,.06,1.8,0,1.34,.12,paint,car);
    for(const a of [-1,1])for(const w of [-1.23,1.23]){const tyre=cyl(.34,.34,.19,a*.86,.35,w,M.rubber,car,16);tyre.rotation.z=Math.PI/2;const hub=cyl(.20,.20,.205,a*.86,.35,w,M.metal,car,16);hub.rotation.z=Math.PI/2;}
    for(const a of [-1,1])box(.40,.12,.04,a*.51,.75,-1.92,M.blueLight,car,false);
+   professionalUpgrade('sedan',car,1.9,1.5,4.2);
   }
   for(const z of [4,11,18]){
    const tree=group(side*3.35,0,z);cyl(.075,.12,1.8,0,.9,0,M.wood,tree,10);
-   const crown=sphere(.72,0,2.05,0,M.green,tree);crown.scale.set(.8,1.45,.8);
+   const foliage=[material(0x456747,.94),material(0x597c4f,.91),material(0x75915b,.94)];for(let n=0;n<9;n++){const a=n*2.399,rad=n<3?.24:.48;const cx=Math.cos(a)*rad,cz=Math.sin(a)*rad,cy=2.05+(n%3)*.25;pipe([0,1.35,0],[cx,cy,cz],.025,M.wood,tree);const crown=sphere(.43+(n%3)*.05,cx,cy,cz,foliage[n%3],tree);crown.scale.set(.88,1.15,.84);}box(1.15,.13,1.15,0,.065,0,concrete,tree,false);box(.94,.025,.94,0,.14,0,M.wood,tree,false);
    pipe([side*5,0,z],[side*5,3.7,z],.05,M.metal);box(.6,.11,.25,side*4.8,3.7,z,M.light,world,false);
   }
   // Two architectural wings, visible from the approach and connected to the main entrance.
@@ -943,11 +944,13 @@ function outdoorPlaza(){
   for(let x=6.5;x<15.5;x+=1.4)box(1.12,3.6,.04,side*x,2.8,20.98,M.navy2,world,false);
   sign(side<0?'EXHIBITION WING A':'EXHIBITION WING B',L('Отраслевые павильоны','Industry pavilions','行业展馆'),5.1,.65,side*11,4.75,20.92,Math.PI,world,{type:'exteriorEntrance'});
  }
+ // Landscaped approach with clear central pedestrian circulation.
+ if(quality.value!=='low'){for(const side of [-1,1]){for(const z of [6.8,14.4,19.5])palmPlanter(side*3.55,z,world,1.15);const x=side*1.94,z=14;const p=person(x,z,0,world,side<0?0x34445b:0x797267);animated.push({type:'pavilionVisitor',object:p,x,z,span:3.1,phase:side<0?.8:3.2,yaw:0});professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}}
  // Main glazed facade and a sheltered entrance.
  box(13,7.2,5.2,0,3.6,25.9,M.navy);
  box(13.4,.25,5.4,0,7.28,25.8,M.gold);
  for(let x=-6;x<=6;x+=1.2){box(1.07,5.2,.05,x,3.05,23.27,M.glass,world,false);box(.08,5.4,.12,x-.58,3.0,23.2,M.metal,world,false);}
- box(6.6,.25,3.4,0,3.7,22.0,M.white);
+ box(6.6,.25,3.4,0,3.7,22.0,M.white);box(6.62,.075,.09,0,3.58,20.33,M.gold,world,false);for(let x=-2.6;x<=2.6;x+=1.3)box(.38,.025,.20,x,3.56,21.4,M.light,world,false);
  for(const x of [-3.1,3.1])box(.16,3.55,.16,x,1.78,20.5,M.metal);
  box(4.25,2.65,.10,0,1.32,23.12,M.black);
  for(const x of [-1.55,-.52,.52,1.55])box(.92,2.35,.04,x,1.22,23.02,M.glass,world,false);
