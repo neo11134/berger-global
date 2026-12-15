@@ -86,6 +86,11 @@ function person(x,z,rot=0,parent=world,coat=0x46525c){
  const leg=group(a*.105,.9,0,g);pipe([0,0,0],[0,-.40,0],.077,suit,leg);pipe([0,-.40,0],[0,-.78,0],.057,suit,leg);box(.13,.10,.25,0,-.83,-.06,materials.black,leg);legs.push(leg);}
  g.userData.gait={arms,legs};return g;
 }
+// Subtle conversation gestures; figures stay outside the pedestrian corridor.
+function conversationGroup(x,z){
+ if(quality.value==='low')return;
+ for(let i=0;i<2;i++){const p=person(x,z+(i-.5)*.85,i===0?Math.PI:0,world,i===0?0x4d6170:0x73695d);p.scale.setScalar(i===0?1:.96);p.traverse(n=>{if(n.isMesh)n.castShadow=false;});animated.push({type:'conversation',object:p,base:p.rotation.y,phase:i*Math.PI});}
+}
 function pavilionVisitors(){
  // Stay outside the central visitor navigation corridor and the four booth footprints.
  if(quality.value==='low')return;
@@ -99,6 +104,7 @@ function pavilionVisitors(){
   g.traverse(n=>{if(n.isMesh)n.castShadow=false;});
   animated.push({type:'pavilionVisitor',object:g,...r,yaw:0});
  }
+ if(quality.value==='high')conversationGroup(-4.65,13.2);
 }
 function gait(g,phase,strength){const a=g.userData.gait;if(!a)return;for(let i=0;i<2;i++){const v=Math.sin(phase+i*Math.PI)*strength;a.legs[i].rotation.x=v;a.arms[i].rotation.x=-v*.65;}}
 function polishedFloor(){if(!Reflector||quality.value==='low'||(quality.value==='auto'&&matchMedia('(pointer:coarse)').matches))return;const size=quality.value==='high'?1024:512;const mirror=new Reflector(new T.PlaneGeometry(4.44,23.7),{textureWidth:size,textureHeight:size,color:0x9ca8af,clipBias:.003,multisample:0});mirror.rotation.x=-Math.PI/2;mirror.position.set(0,.022,12.5);mirror.material.transparent=true;mirror.material.depthWrite=false;const fs=mirror.material.fragmentShader;mirror.material.fragmentShader=fs.replace(/gl_FragColor\s*=\s*vec4\(([^;]*),\s*1\.0\s*\)\s*;/,'gl_FragColor = vec4($1, 0.30);');if(mirror.material.fragmentShader===fs){mirror.dispose();return;}mirror.renderOrder=1;world.add(mirror);mirrors.push(mirror);}
@@ -161,7 +167,7 @@ function architecturalLightWash(isLobby){
  const M=materials;
  const tex=canvasTexture((c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,235,201,.24)');g.addColorStop(.35,'rgba(255,240,217,.12)');g.addColorStop(1,'rgba(255,240,217,0)');c.fillStyle=g;c.fillRect(0,0,w,h);},128,128);
  const mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
- for(const z of [4,9,14,19]){const p=mesh(new T.PlaneGeometry(4.3,4.7),mat,0,.033,z,world,false);p.rotation.x=-Math.PI/2;}
+ for(const z of [4,9,14,19]){const p=mesh(new T.PlaneGeometry(4.3,4.7),mat,0,.033,z,world,false);p.rotation.x=-Math.PI/2;}if(quality.value==='high')animated.push({type:'lightWash',object:world,material:mat,phase:0});
  if(quality.value==='high'&&areaLightingReady){for(const z of [6.8,17.7]){const l=new T.RectAreaLight(0xffeed9,3.8,4.5,2.1);l.position.set(0,isLobby?8.2:5.7,z);l.lookAt(0,0,z);scene.add(l);}}
 }
 function architecture(isLobby){const h=isLobby?9.0:6.4,M=materials;
@@ -599,6 +605,12 @@ function receptionLettering(title,w,h,x,y,z,rot,parent,target=null,colour='#f4e3
  const lettering=mesh(new T.PlaneGeometry(w,h),m,x,y,z,parent,false);lettering.rotation.y=rot;
  if(target){lettering.userData.target=target;hitTargets.push(lettering);}return lettering;
 }
+function navigationCue(x,y,z,rot,parent){
+ const m=new T.MeshBasicMaterial({color:0xe9cd99,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide});
+ const arrow=new T.Shape();arrow.moveTo(-.12,.06);arrow.lineTo(0,-.065);arrow.lineTo(.12,.06);arrow.lineTo(.08,.095);arrow.lineTo(0,.01);arrow.lineTo(-.08,.095);arrow.closePath();
+ const o=mesh(new T.ShapeGeometry(arrow),m,x,y,z,parent,false);o.rotation.y=rot;
+ if(quality.value!=='low')animated.push({type:'wayfinding',object:o,base:y,phase:z});
+}
 function lobby(snap){const M=materials;
  const entries=snap.entries;const rows=Math.ceil(entries.length/2),step=Math.min(5,19/Math.max(1,rows));
  if(snap.grand){
@@ -609,7 +621,7 @@ function lobby(snap){const M=materials;
  const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0),w=Math.min(2.90,step*.86),back=side*7.065,desk=side*4.85;
  const target={type:'complex',id:entry.id};
  // Large section name on the wall itself, immediately behind its reception desk.
- receptionLettering(entry.name.toLocaleUpperCase(),w-.08,1.55,back,2.85,z,rot,g,target);
+ receptionLettering(entry.name.toLocaleUpperCase(),w-.08,1.55,back,2.85,z,rot,g,target);navigationCue(back-side*.035,2.03,z,rot,g);
  box(.055,.035,w*.67,back-side*.015,2.13,z,M.gold,g,false);
  // Open reception desk: white stone top, walnut front and subtle lighting.
  box(.86,1.02,w-.32,desk,.55,z,M.wood,g);
@@ -714,7 +726,7 @@ function approachPose(b){return {x:b%2===0?-2.02:2.02,z:(b<2?7:17)-.25,yaw:b%2==
 function syncWalk(p){bridge.guidePose(p);lastBridgePose={x:p.x,z:p.z,yaw:p.yaw};}
 function stopWalk(){walkVelocity=strafeVelocity=turnVelocity=0;walkPose=null;lastBridgePose=null;}
 function guidePose(t){const progress=Math.min(1,Math.max(0,t/34));const z=1.6+19.4*progress;const yaw=.65*Math.sin(progress*Math.PI*4);return {x:0,z,yaw,done:progress===1};}
-function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let dt=Math.min(.05,(ts-last)/1000||.016);last=ts;const s=bridge.snapshot();if(exterior&&!s.grand)exterior=false;const key=[s.hall,s.complex,s.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');if(key!==sceneKey){const old=sceneKey;build(s);stopWalk();pitch=0;viewMode='walk';view.value='walk';camera.position.set(s.pose.x,1.67,s.pose.z);camera.lookAt(s.pose.x+Math.sin(s.pose.yaw)*8,1.67,s.pose.z+Math.cos(s.pose.yaw)*8);if(old&&!reduced())host.animate([{opacity:.32},{opacity:1}],{duration:380,easing:'ease-out'});}
+function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let dt=Math.min(.05,(ts-last)/1000||.016);last=ts;const s=bridge.snapshot();if(exterior&&!s.grand)exterior=false;const key=[s.hall,s.complex,s.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');if(key!==sceneKey){const old=sceneKey;build(s);stopWalk();pitch=0;viewMode='walk';view.value='walk';camera.position.set(s.pose.x,1.67,s.pose.z);camera.lookAt(s.pose.x+Math.sin(s.pose.yaw)*8,1.67,s.pose.z+Math.cos(s.pose.yaw)*8);if(motion.checked&&!reduced())host.animate([{opacity:old?.45:.2},{opacity:1}],{duration:old?480:650,easing:'ease-out'});}
  if(needsResize)resize();if(transition){const u=Math.min(1,(ts-transition.start)/420),k=u*u*(3-2*u);for(const d of transition.doors)d.panel.position.z=d.start+d.direction*d.distance*k;if(u>=1){const next=transition.go;transition=null;next();}}
  // Frame-rate-independent movement with acceleration and continuous turning.
  if(viewMode==='walk'){const f=(keys.has('forward')?1:0)-(keys.has('back')?1:0)+(joystick.id!==null?-joystick.y:0),side=(keys.has('strafeRight')?1:0)-(keys.has('strafeLeft')?1:0)+(joystick.id!==null?joystick.x:0),r=(keys.has('left')?1:0)-(keys.has('right')?1:0);const norm=Math.max(1,Math.hypot(f,side)),speed=keys.has('fast')?2.8:1.65,desired=f/norm*speed,desiredStrafe=side/norm*speed,desiredTurn=r*1.75;
@@ -722,14 +734,14 @@ function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let 
  const k=1-Math.exp(-dt*13);walkVelocity+=(desired-walkVelocity)*k;strafeVelocity+=(desiredStrafe-strafeVelocity)*k;turnVelocity+=(desiredTurn-turnVelocity)*k;
  if(Math.abs(walkVelocity)+Math.abs(strafeVelocity)+Math.abs(turnVelocity)>.015){walkPose=advanceWalk(s.hall,walkPose,walkVelocity,turnVelocity,dt,strafeVelocity);if(ts-lastSync>55){syncWalk(walkPose);lastSync=ts;}}else if(lastBridgePose){syncWalk(walkPose);lastBridgePose=null;walkPose=null;walkVelocity=strafeVelocity=turnVelocity=0;}
  }else stopWalk();
- if(motion.checked&&!reduced()){for(const a of animated){let visibleExhibit=true;for(let p=a.object;p;p=p.parent)if(!p.visible){visibleExhibit=false;break;}if(!visibleExhibit)continue;if(a.type==='screen'){a.object.material.map=a.slides[Math.floor(ts/4200+a.phase)%a.slides.length];}else if(a.type==='rotor')a.object.rotation.z+=dt*.32;else if(a.type==='person')a.object.rotation.y=a.base+Math.sin(ts*.00065)*.055;else if(a.type==='robotCycle'){const t=ts*.0006,k=Math.sin(t),v=Math.cos(t);a.object.rotation.y=k*.55;a.shoulder.rotation.x=-.30+.24*v;a.elbow.rotation.x=-.50+.32*Math.sin(t+.8);a.wrist.rotation.x=.20*Math.sin(t-.5);const grip=.025+.032*(1+Math.sin(t*2))/2;a.jaws[0].position.x=-grip-.04;a.jaws[1].position.x=grip+.04;a.indicator.emissiveIntensity=.9+.45*(1+v);}else if(a.type==='agvCycle'){a.object.position.z=.25*Math.sin(ts*.00065);}else if(a.type==='conveyorParcel'){a.object.position.z=-.85+1.70*((ts*.00012+a.phase)%1);}else if(a.type==='pavilionVisitor'){const clock=ts*.00044+a.phase,velocity=Math.cos(clock),z=a.z+Math.sin(clock)*a.span;a.object.position.z=z;const facing=velocity>0?Math.PI:0;const delta=Math.atan2(Math.sin(facing-a.yaw),Math.cos(facing-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*5));a.object.rotation.y=a.yaw;gait(a.object,ts*.0044+a.phase,Math.abs(velocity)*.32);}else if(a.type==='visitor'){const v=Math.sin(ts*.00035+a.phase),speed=Math.cos(ts*.00035+a.phase);a.object.position.z=a.z+v*1.1;a.object.rotation.y=speed>0?Math.PI:0;gait(a.object,ts*.004+a.phase,Math.abs(speed)*.27);}else a.object.rotation.y=Math.sin(ts*.00036)*.26;}}
+ if(motion.checked&&!reduced()){for(const a of animated){let visibleExhibit=true;for(let p=a.object;p;p=p.parent)if(!p.visible){visibleExhibit=false;break;}if(!visibleExhibit)continue;if(a.type==='screen'){a.object.material.map=a.slides[Math.floor(ts/4200+a.phase)%a.slides.length];}else if(a.type==='rotor')a.object.rotation.z+=dt*.32;else if(a.type==='person'){a.object.rotation.y=a.base+Math.sin(ts*.00065)*.055;const arm=a.object.userData.gait?.arms[0];if(arm&&quality.value!=='low')arm.rotation.x=-.06-.10*Math.max(0,Math.sin(ts*.0012+a.base));}else if(a.type==='conversation'){a.object.rotation.y=a.base+Math.sin(ts*.0009+a.phase)*.12;const arms=a.object.userData.gait?.arms;if(arms){arms[0].rotation.x=-.08-.32*Math.max(0,Math.sin(ts*.0016+a.phase));arms[1].rotation.z=.04*Math.sin(ts*.0011+a.phase);}}else if(a.type==='wayfinding'){a.object.position.y=a.base+.025*Math.sin(ts*.0018+a.phase);a.object.material.opacity=.75+.20*Math.sin(ts*.0013+a.phase);}else if(a.type==='lightWash'){a.material.opacity=.83+.12*Math.sin(ts*.00055);}else if(a.type==='robotCycle'){const t=ts*.0006,k=Math.sin(t),v=Math.cos(t);a.object.rotation.y=k*.55;a.shoulder.rotation.x=-.30+.24*v;a.elbow.rotation.x=-.50+.32*Math.sin(t+.8);a.wrist.rotation.x=.20*Math.sin(t-.5);const grip=.025+.032*(1+Math.sin(t*2))/2;a.jaws[0].position.x=-grip-.04;a.jaws[1].position.x=grip+.04;a.indicator.emissiveIntensity=.9+.45*(1+v);}else if(a.type==='agvCycle'){a.object.position.z=.25*Math.sin(ts*.00065);}else if(a.type==='conveyorParcel'){a.object.position.z=-.85+1.70*((ts*.00012+a.phase)%1);}else if(a.type==='pavilionVisitor'){const clock=ts*.00044+a.phase,velocity=Math.cos(clock),z=a.z+Math.sin(clock)*a.span;a.object.position.z=z;const facing=velocity>0?Math.PI:0;const delta=Math.atan2(Math.sin(facing-a.yaw),Math.cos(facing-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*5));a.object.rotation.y=a.yaw;gait(a.object,ts*.0044+a.phase,Math.abs(velocity)*.32);}else if(a.type==='visitor'){const v=Math.sin(ts*.00035+a.phase),speed=Math.cos(ts*.00035+a.phase);a.object.position.z=a.z+v*1.1;a.object.rotation.y=speed>0?Math.PI:0;gait(a.object,ts*.004+a.phase,Math.abs(speed)*.27);}else a.object.rotation.y=Math.sin(ts*.00036)*.26;}}
  for(const a of carDemos.values()){const ease=motion.checked&&!reduced()?1-Math.exp(-dt*5):1;for(const d of a.doors)d.pivot.rotation.y+=(d.side*(a.open?1.02:0)-d.pivot.rotation.y)*ease;a.lights.emissiveIntensity=a.lit?2.1:0;a.rear.emissiveIntensity=a.lit?1:0;}
  carDemoControls(s);businessControls(s);exteriorControls(s);
  let target,look;
  if(viewMode==='guide'){guideClock+=dt;const pose=guidePose(guideClock);target=new T.Vector3(pose.x,1.67,pose.z);look=new T.Vector3(pose.x+Math.sin(pose.yaw)*8,1.70,pose.z+Math.cos(pose.yaw)*8);if(ts-guideLastUpdate>100||pose.done){bridge.guidePose(pose);guideLastUpdate=ts;}if(pose.done){viewMode='walk';view.value='walk';}}
  else if(viewMode==='overview'){target=new T.Vector3(0,exterior?12:s.hall===-1?6.6:4.8,1.0);look=new T.Vector3(0,exterior?2.8:.7,17);}
  else if(viewMode==='presentation'&&s.booth>=0){const p=approachPose(s.booth);target=new T.Vector3(p.x,1.67,p.z);look=new T.Vector3(s.booth%2===0?-5:5,1.32,(s.booth<2?7:17)-.30);}
- else {const p=walkPose||s.pose;const movement=Math.hypot(walkVelocity,strafeVelocity);walkTick+=dt*movement*7.2;const bob=motion.checked&&!reduced()?Math.sin(walkTick)*Math.min(.024,movement*.012):0;target=new T.Vector3(p.x,1.67+bob,p.z);look=new T.Vector3(target.x+Math.sin(p.yaw)*Math.cos(pitch)*8,target.y+Math.sin(pitch)*8,target.z+Math.cos(p.yaw)*Math.cos(pitch)*8);}
+ else {const p=walkPose||s.pose;const movement=Math.hypot(walkVelocity,strafeVelocity);audioWalk(movement);walkTick+=dt*movement*7.2;const bob=motion.checked&&!reduced()?Math.sin(walkTick)*Math.min(.024,movement*.012):0;target=new T.Vector3(p.x,1.67+bob,p.z);look=new T.Vector3(target.x+Math.sin(p.yaw)*Math.cos(pitch)*8,target.y+Math.sin(pitch)*8,target.z+Math.cos(p.yaw)*Math.cos(pitch)*8);}
  camera.position.lerp(target,reduced()?1:1-Math.exp(-dt*12));if(camera.position.distanceTo(target)>10)camera.position.copy(target);const q=new T.Quaternion(),m=new T.Matrix4();m.lookAt(camera.position,look,camera.up);q.setFromRotationMatrix(m);camera.quaternion.slerp(q,reduced()?1:1-Math.exp(-dt*15));const fov=63/(s.pose.zoom||1);if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix();}
  renderer.render(scene,camera);
  // Read-only browser-test coordinates of real projected wall lettering, never synthetic clicks.
@@ -755,8 +767,16 @@ function startAudio(){if(audio)return;try{
  for(let c=0;c<2;c++){let v=0;const d=buf.getChannelData(c);for(let i=0;i<d.length;i++){v=(v+(rand()*2-1)*.025)/1.025;d[i]=v*2.0*(.85+.15*Math.sin(i/ctx.sampleRate*Math.PI*2/5+c*.8));}}
  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),reverb=ctx.createConvolver(),wet=ctx.createGain(),dry=ctx.createGain();
  const ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*1.35),ctx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(rand()*2-1)*Math.pow(1-i/d.length,3.2);}
- reverb.buffer=ir;source.buffer=buf;source.loop=true;filter.type='lowpass';filter.frequency.value=480;gain.gain.value=.028;dry.gain.value=.7;wet.gain.value=.3;source.connect(filter).connect(gain);gain.connect(dry).connect(ctx.destination);gain.connect(reverb).connect(wet).connect(ctx.destination);source.start();ctx.resume();audio={ctx,source};
+ reverb.buffer=ir;source.buffer=buf;source.loop=true;filter.type='lowpass';filter.frequency.value=480;gain.gain.value=.028;dry.gain.value=.7;wet.gain.value=.3;source.connect(filter).connect(gain);gain.connect(dry).connect(ctx.destination);gain.connect(reverb).connect(wet).connect(ctx.destination);source.start();ctx.resume();audio={ctx,source,gain,wet,dry,room:reverb,lastStep:0,rand};
  }catch(e){sound.checked=false;}}
+// Quiet synthetic footsteps and distant crowd-like ambience, no recorded voices.
+function audioWalk(speed){
+ if(!audio||audio.ctx.state!=='running'||quality.value==='low'||!motion.checked||reduced()||speed<.35)return;
+ const {ctx,room,rand}=audio,t=ctx.currentTime,interval=Math.max(.31,.66-speed*.12);
+ if(t-audio.lastStep<interval)return;audio.lastStep=t;
+ const b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.095),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++){const u=i/d.length;d[i]=((rand()*2-1)*.5+Math.sin(i/ctx.sampleRate*2*Math.PI*92)*.5)*Math.exp(-u*8);}
+ const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();source.buffer=b;filter.type='lowpass';filter.frequency.value=650;gain.gain.value=.028;source.connect(filter).connect(gain);gain.connect(ctx.destination);gain.connect(room);source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};source.start();
+}
 function stopAudio(){if(audio){audio.source.stop();audio.ctx.close();audio=null;}}
 function modelNote(msg){const o=document.getElementById('expoModelStatus');if(o)o.textContent=msg;}
 function freeModel(o){const gs=new Set(),ms=new Set(),ts=new Set();o.traverse(n=>{if(n.geometry)gs.add(n.geometry);for(const m of (Array.isArray(n.material)?n.material:n.material?[n.material]:[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v);}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose());}
