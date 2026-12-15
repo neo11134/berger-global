@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.52.0
+      - run: npm install --no-save --ignore-scripts playwright@1.52.0 three@0.169.0
       - run: npx playwright install --with-deps chromium
       - run: node --input-type=module --check < assets/expo-immersive.js
       - run: node tools/check_expo.cjs
