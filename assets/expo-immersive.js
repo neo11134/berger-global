@@ -102,7 +102,7 @@ async function professionalTemplate(kind){
  professionalCache.set(kind,task);return task;
 }
 async function professionalUpgrade(kind,holder,w,h,d,offset=0,character=false){
- if(quality.value!=='high'||professionalSceneCount>=16)return;professionalSceneCount++;
+ if(quality.value!=='high'||professionalSceneCount>=20)return;professionalSceneCount++;
  const epoch=sceneEpoch,old=holder.children.slice(),template=await professionalTemplate(kind);
  if(!template||epoch!==sceneEpoch||quality.value!=='high'||!holder.parent||!active)return;
  try{
@@ -172,7 +172,7 @@ function pavilionVisitors(){
  if(quality.value==='high')conversationGroup(-4.65,13.2);
 }
 function gait(g,phase,strength){const a=g.userData.gait;if(!a)return;for(let i=0;i<2;i++){const v=Math.sin(phase+i*Math.PI)*strength;a.legs[i].rotation.x=v;a.arms[i].rotation.x=-v*.65;}}
-function polishedFloor(premium=false,atrium=false){if(!Reflector||quality.value==='low'||(quality.value==='auto'&&matchMedia('(pointer:coarse)').matches))return;const size=quality.value==='high'?1024:512;const mirror=new Reflector(new T.PlaneGeometry(premium?14.65:4.44,23.7),{textureWidth:size,textureHeight:size,color:premium?0x596573:0x9ca8af,clipBias:.003,multisample:0});mirror.rotation.x=-Math.PI/2;mirror.position.set(0,.022,12.5);mirror.material.transparent=true;mirror.material.depthWrite=false;const fs=mirror.material.fragmentShader;mirror.material.fragmentShader=fs.replace(/gl_FragColor\s*=\s*vec4\(([^;]*),\s*1\.0\s*\)\s*;/,atrium?'gl_FragColor = vec4($1, 0.085);':premium?'gl_FragColor = vec4($1, 0.16);':'gl_FragColor = vec4($1, 0.30);');if(mirror.material.fragmentShader===fs){mirror.dispose();return;}mirror.renderOrder=1;world.add(mirror);mirrors.push(mirror);}
+function polishedFloor(premium=false,atrium=false){if(!Reflector||quality.value==='low'||(quality.value==='auto'&&matchMedia('(pointer:coarse)').matches))return;const size=quality.value==='high'?1024:512;const mirror=new Reflector(new T.PlaneGeometry(premium?14.65:4.44,23.7),{textureWidth:size,textureHeight:size,color:premium?0x596573:0x9ca8af,clipBias:.003,multisample:0});mirror.rotation.x=-Math.PI/2;mirror.position.set(0,.022,12.5);mirror.material.transparent=true;mirror.material.depthWrite=false;const fs=mirror.material.fragmentShader;mirror.material.fragmentShader=fs.replace(/gl_FragColor\s*=\s*vec4\(([^;]*),\s*1\.0\s*\)\s*;/,atrium?'gl_FragColor = vec4($1, 0.12);':premium?'gl_FragColor = vec4($1, 0.16);':'gl_FragColor = vec4($1, 0.30);');if(mirror.material.fragmentShader===fs){mirror.dispose();return;}mirror.renderOrder=1;world.add(mirror);mirrors.push(mirror);}
 function contactShadow(x,z,w,d,parent=world){const tex=canvasTexture((c,W,H)=>{const a=c.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2);a.addColorStop(0,'rgba(12,21,30,.30)');a.addColorStop(.5,'rgba(12,21,30,.12)');a.addColorStop(1,'rgba(12,21,30,0)');c.fillStyle=a;c.fillRect(0,0,W,H);},128,128);const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});const o=mesh(new T.PlaneGeometry(w,d),m,x,.027,z,parent,false);o.rotation.x=-Math.PI/2;}
 
 // Architectural detail pass: small-scale construction features, not new obstacles.
@@ -828,18 +828,18 @@ function grandCeiling(graphite,bronze,warm){
  pipe([-2.5,8.75,z],[2.5,8.75,z],.032,bronze);}
  for(const x of [-2.5,-1.25,0,1.25,2.5])pipe([x,9.25-Math.abs(x)*.20,.3],[x,9.25-Math.abs(x)*.20,24.7],.036,M.metal);
  // Sculpted longitudinal walnut/bronze fins following a gentle wave.
- const wood=material(0x795638,.44,.12);for(const side of [-1,1]){
- for(let i=0;i<17;i++){const pts=[];for(let j=0;j<=32;j++){const z=.35+j*24.3/32;const wave=.18*Math.sin(z*.39)+.14*Math.sin(z*.71);pts.push(new T.Vector3(side*(2.70+i*.25+wave),8.43-.12*Math.sin(z*.32+i*.08),z));}
+ const wood=material(0x795638,.38,.28);for(const side of [-1,1]){
+ for(let i=0;i<17;i++){const pts=[];for(let j=0;j<=32;j++){const z=.35+j*24.3/32;const wave=.30*Math.sin(z*.39)+.16*Math.sin(z*.71);pts.push(new T.Vector3(side*(2.70+i*.25+wave),8.43-.25*Math.sin(z*.32+i*.08),z));}
  const curve=new T.CatmullRomCurve3(pts);mesh(new T.TubeGeometry(curve,64,.074,6,false),i%4===0?bronze:wood,0,0,0,world,false);
- if(i===1||i===15){const c=new T.CatmullRomCurve3(pts.map(p=>p.clone().add(new T.Vector3(0,-.073,0))));mesh(new T.TubeGeometry(c,64,.023,6,false),warm,0,0,0,world,false);}}
+ if(i===1||i===8||i===15){const c=new T.CatmullRomCurve3(pts.map(p=>p.clone().add(new T.Vector3(0,-.073,0))));mesh(new T.TubeGeometry(c,64,.023,6,false),warm,0,0,0,world,false);}}
  const points=[];for(let z=1.5;z<24;z+=2)points.push([side*6.66,4.34,z]);detailInstances(.18,.024,.18,points,M.black);detailInstances(.11,.028,.11,points.map(p=>[p[0],p[1]-.018,p[2]]),warm);
  }
 }
 function grandArchitecture(){
  const M=materials;
  const stoneTex=referenceMarble();
- const stone=material(0xffffff,.34,.02,{map:stoneTex,envMapIntensity:.65}),graphite=material(0x1e252e,.50,.30),shell=material(0xc9c5bb,.55,.06),bronze=material(0xa58a60,.33,.72),warm=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffce8f,emissiveIntensity:2.5});
- box(15,.16,25,0,-.08,12.5,stone,world,false);for(const side of [-1,1])box(4.85,.18,25,side*5.075,9.09,12.5,graphite,world,false);
+ const stone=material(0xffffff,.29,.02,{map:stoneTex,bumpMap:stoneTex,bumpScale:.008,envMapIntensity:.82}),graphite=material(0x1e252e,.50,.30),shell=material(0xc9c5bb,.55,.06),bronze=material(0xb39465,.29,.76),warm=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffce8f,emissiveIntensity:2.5});
+ box(15,.16,25,0,-.08,12.5,stone,world,false);const grout=[];for(let z=1.5;z<25;z+=1.5)grout.push([0,.004,z]);detailInstances(14.9,.004,.014,grout,graphite);const longJoints=[];for(let x=-6;x<=6;x+=1.5)longJoints.push([x,.004,12.5]);detailInstances(.014,.004,24.8,longJoints,graphite);for(const side of [-1,1])box(4.85,.18,25,side*5.075,9.09,12.5,graphite,world,false);
  // Wide open central boulevard edged in champagne metal.
  for(const side of [-1,1]){
  box(.09,.014,24.2,side*2.35,.014,12.5,bronze,world,false);
@@ -853,9 +853,9 @@ function grandArchitecture(){
  grandCeiling(graphite,bronze,warm);
  // Suspended light sculpture: three tiers of large luminous rings.
  for(const z of [6.8,13.2,19.5])for(const [r,y] of [[2.28,7.50],[1.68,6.75]]){const rim=mesh(new T.TorusGeometry(r,.104,12,80),bronze,0,y,z,world,false);rim.rotation.x=Math.PI/2;const lamp=mesh(new T.TorusGeometry(r,.046,10,80),warm,0,y-.06,z,world,false);lamp.rotation.x=Math.PI/2;for(const dx of [-r*.76,r*.76])pipe([dx,y,z],[dx,8.72,z],.009,M.metal);}
- polishedFloor(true,true);junctionShadows();scene.add(new T.HemisphereLight(0xfff0df,0xb6a28e,1.10),new T.AmbientLight(0xffead5,.19));
- const key=new T.DirectionalLight(0xffecd0,1.38);key.position.set(-5,12,4);key.target.position.set(0,0,12);scene.add(key,key.target);key.castShadow=quality.value!=='low';key.shadow.mapSize.set(quality.value==='high'?2048:1024,quality.value==='high'?2048:1024);Object.assign(key.shadow.camera,{left:-10,right:10,top:15,bottom:-15,near:.5,far:40});key.shadow.normalBias=.035;key.shadow.bias=-.00015;key.shadow.radius=4;
- const fill=new T.DirectionalLight(0xffe4c0,.58);fill.position.set(7,8,20);scene.add(fill);
+ polishedFloor(true,true);junctionShadows();scene.add(new T.HemisphereLight(0xe4f0ff,0xb6a28e,1.06),new T.AmbientLight(0xffead5,.14));
+ const key=new T.DirectionalLight(0xfff2df,1.53);key.position.set(-5,12,4);key.target.position.set(0,0,12);scene.add(key,key.target);key.castShadow=quality.value!=='low';key.shadow.mapSize.set(quality.value==='high'?2048:1024,quality.value==='high'?2048:1024);Object.assign(key.shadow.camera,{left:-10,right:10,top:15,bottom:-15,near:.5,far:40});key.shadow.normalBias=.035;key.shadow.bias=-.00015;key.shadow.radius=4;
+ const fill=new T.DirectionalLight(0xdce9ff,.52);fill.position.set(7,8,20);scene.add(fill);
  for(const z of [5,13,21]){const light=new T.SpotLight(0xffd6a0,125,16,.76,.82,1.7);light.position.set(0,8.2,z);light.target.position.set(0,0,z);scene.add(light,light.target);}
 }
 // Reuse existing site-owned sector artwork in real in-world media panels.
@@ -867,6 +867,9 @@ function sectorMedia(url,w,h,x,y,z,rot,parent,target=null){
  new T.TextureLoader().load(url,t=>{if(epoch!==sceneEpoch){t.dispose();return;}t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());textures.push(t);fallbackMat.map=t;fallbackMat.color.setHex(0xffffff);fallbackMat.needsUpdate=true;wake();},undefined,()=>{});
  return panel;
 }
+function atriumFlowers(x,y,z,parent=world){
+ const g=group(x,y,z,parent),M=materials,ivory=material(0xfff5e1,.82),green=material(0x42633c,.88);cyl(.075,.055,.16,0,.08,0,M.gold,g,16);const r=seeded(826);for(let n=0;n<6;n++){const a=n*2.399,dx=Math.cos(a)*.075,dz=Math.sin(a)*.075,h=.23+r()*.08;pipe([0,.12,0],[dx,h,dz],.008,green,g);for(let k=0;k<5;k++){const b=k*1.257;const petal=sphere(.033,dx+Math.cos(b)*.029,h,dz+Math.sin(b)*.029,ivory,g);petal.scale.set(1,.66,1);}}return g;
+}
 function grandMedia(){
  const M=materials;
  // Original schematic world graphic, not a geographical data map or a claim of confirmed exhibitors.
@@ -877,7 +880,7 @@ function grandMedia(){
  box(11.25,3.60,.14,0,5.75,24.78,M.black,world,false);const backdrop=photoStone(material(0xe2d6c6,.35,.04),'light');box(6.7,3.72,.10,0,1.93,24.76,backdrop,world,false);for(const side of [-1,1]){for(let n=0;n<13;n++)box(.065,3.72,.09,side*(3.52+n*.17),1.93,24.73,M.wood,world,false);box(.055,3.72,.055,side*3.4,1.93,24.62,M.light,world,false);}box(6.7,.04,.055,0,3.79,24.63,M.light,world,false);
  const screen=mesh(new T.PlaneGeometry(11.05,3.38),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}),0,5.75,24.69,world,false);screen.rotation.y=Math.PI;
  // A previously published earth illustration, overlaid with readable original branding.
- const epoch=sceneEpoch;const im=new Image();im.onload=()=>{if(epoch!==sceneEpoch)return;const c=tex.image.getContext('2d'),w=tex.image.width,h=tex.image.height;const k=Math.max(w/im.naturalWidth,h/im.naturalHeight);c.drawImage(im,(w-im.naturalWidth*k)/2,(h-im.naturalHeight*k)/2,im.naturalWidth*k,im.naturalHeight*k);const grad=c.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(4,17,34,.86)');grad.addColorStop(.7,'rgba(4,17,34,.30)');grad.addColorStop(1,'rgba(4,17,34,.45)');c.fillStyle=grad;c.fillRect(0,0,w,h);c.fillStyle='#fff4dc';c.textAlign='center';c.font='600 72px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,h*.33);c.font='31px Arial';c.fillText('THE WORLD MEETS HERE',w/2,h*.47);c.font='21px Arial';c.fillText('12  /  '+L('КОМПЛЕКСОВ','COMPLEXES','展区')+'     ·     75  /  '+L('ПАВИЛЬОНОВ','PAVILIONS','展馆'),w/2,h*.91);tex.needsUpdate=true;wake();};im.src='assets/earth.webp';
+ const epoch=sceneEpoch;const im=new Image();im.onload=()=>{if(epoch!==sceneEpoch)return;const c=tex.image.getContext('2d'),w=tex.image.width,h=tex.image.height;const k=Math.max(w/im.naturalWidth,h/im.naturalHeight);c.drawImage(im,(w-im.naturalWidth*k)/2,(h-im.naturalHeight*k)/2,im.naturalWidth*k,im.naturalHeight*k);const grad=c.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(4,17,34,.86)');grad.addColorStop(.7,'rgba(4,17,34,.30)');grad.addColorStop(1,'rgba(4,17,34,.45)');c.fillStyle=grad;c.fillRect(0,0,w,h);c.fillStyle='#fff4dc';c.textAlign='center';c.font='600 72px Arial';c.strokeStyle='#e7c894';c.lineWidth=5;c.beginPath();c.arc(w/2,h*.15,38,0,Math.PI*2);c.stroke();for(const off of [-14,0,14]){c.beginPath();c.moveTo(w/2-34,h*.15+off);c.quadraticCurveTo(w/2,h*.15+off-28,w/2+34,h*.15+off);c.stroke();}c.fillText('BERGER GLOBAL EXPO',w/2,h*.36);c.font='31px Arial';c.fillText('THE WORLD MEETS HERE',w/2,h*.48);c.font='21px Arial';c.fillText('12  /  '+L('КОМПЛЕКСОВ','COMPLEXES','展区')+'     ·     75  /  '+L('ПАВИЛЬОНОВ','PAVILIONS','展馆'),w/2,h*.91);tex.needsUpdate=true;wake();};im.src='assets/earth.webp';
  for(const y of [4.03,7.47])box(11.2,.045,.045,0,y,24.64,M.gold,world,false);if(quality.value!=='low'){const pulse=group(0,0,24.60);const m=new T.MeshBasicMaterial({color:0x84cbff,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide});const arc=mesh(new T.RingGeometry(.17,.20,32),m,0,5.10,0,pulse,false);arc.rotation.y=Math.PI;animated.push({type:'mediaPulse',object:arc,base:5.10});}
  
 }
@@ -918,19 +921,19 @@ function lobby(snap){const M=materials;
  // Reception desktop monitor, articulated support and keyboard.
  box(.24,.025,.31,desk,1.16,z+.51,M.metal,g,false);
  box(.045,.15,.05,desk,1.24,z+.51,M.metal,g,false);
- box(.055,.32,.49,desk,1.43,z+.51,M.black,g);
- box(.006,.275,.445,desk-side*.031,1.43,z+.51,M.navy2,g,false);
- box(.19,.012,.34,desk-side*.27,1.151,z+.51,M.black,g,false);
+ box(.055,.32,.49,desk,1.43,z+.51,M.metal,g);
+ box(.006,.275,.445,desk-side*.031,1.43,z+.51,M.navy2,g,false);box(.008,.20,.39,desk+side*.031,1.45,z+.51,M.black,g,false);box(.010,.022,.10,desk-side*.034,1.34,z+.51,M.gold,g,false);
+ box(.19,.012,.34,desk-side*.27,1.151,z+.51,M.black,g,false);const keys=[];for(let k=0;k<4;k++)for(let n=0;n<10;n++)keys.push([desk-side*.27+(k-1.5)*.032,1.161,z+.51+(n-4.5)*.028]);detailInstances(.023,.007,.021,keys,M.grey,g);const mouse=sphere(.043,desk-side*.27,1.168,z+.77,M.black,g);mouse.scale.set(.74,.38,1.15);box(.22,.012,.15,desk-side*.13,1.151,z-.63,M.white,g,false);if(j%2===0&&quality.value!=='low')atriumFlowers(desk,1.14,z-.76,g);
  if(j%4===0||j%4===1){palmPlanter(side*6.52,z+1.00,g,1.0);if(quality.value!=='low'&&j%4===0){const upper=group(side*6.50,4.64,z+.90,g);palmPlanter(0,0,upper,.72);}}
 
  });
  }else entries.forEach((entry,j)=>{const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,x=side*5.72,w=Math.min(3.3,step*.86),rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0);box(.12,3.5,w,x,1.75,z,M.navy,g);for(const dz of [-w/2,w/2])box(.34,3.7,.16,x-side*.1,1.85,z+dz,M.gold,g);box(.30,.20,w+.2,x-side*.08,3.65,z,M.gold,g);box(.06,.08,w,x-side*.25,3.35,z,M.light,g,false);sign(entry.name,(snap.grand?L('Комплекс ','Complex ','展区 '):L('Павильон ','Pavilion ','展馆 '))+String(entry.id+1).padStart(2,'0'),w-.13,1.20,x-side*.13,2.64,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id});const enter=sign(L('ВОЙТИ','ENTER','进入'),'BERGER GLOBAL EXPO',w-.32,.58,x-side*.14,1.04,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id},'light');const doors=[-1,1].map(a=>{const panel=box(.055,1.88,w*.43,x-side*.17,1.01,z+a*w*.22,M.glass,g,false);return {panel,start:panel.position.z,direction:a,distance:w*.49};});for(const hit of hitTargets){if(hit.userData.target?.id===entry.id&&hit.userData.target?.type===(snap.grand?'complex':'portal'))hit.userData.doors=doors;}enter.position.x-=side*.05;});
  box(4.4,1.05,.91,0,.58,22.03,grandStone);for(let n=0;n<36;n++)box(.026,.85,.025,-2.14+n*.122,.59,21.56,M.gold,world,false);box(4.55,.08,1.0,0,1.15,22.03,grandTop);box(4.0,.07,.03,0,.27,21.56,M.light,world,false);
- if(snap.grand){grandMedia();for(const side of [-1,1]){const lounge=group(side*3.75,0,1.15);lounge.rotation.y=side*Math.PI/6;loungeChair(0,0,0,lounge);table(side*.83,.20,lounge);plant(side*6.35,.72);}}else sign('BERGER GLOBAL EXPO',L('Международный выставочный центр','International exhibition centre','国际展览中心'),8.1,1.65,0,4.4,24.94,Math.PI);
+ if(snap.grand){grandMedia();for(const side of [-1,1]){const lounge=group(side*3.75,0,1.15);lounge.rotation.y=side*Math.PI/6;loungeChair(0,0,0,lounge);table(side*.83,.20,lounge);atriumFlowers(side*.83,.70,.20,lounge);plant(side*6.35,.72);}}else sign('BERGER GLOBAL EXPO',L('Международный выставочный центр','International exhibition centre','国际展览中心'),8.1,1.65,0,4.4,24.94,Math.PI);
  if(snap.grand){receptionLettering('BERGER GLOBAL EXPO',5.5,.75,0,2.73,24.65,Math.PI,world,null,'#4e3925');}else sign(snap.title,L('Ресепшен · переговоры · VIP','Reception · meeting lounge · VIP','接待 · 洽谈 · VIP'),5.6,.68,0,2.6,24.93,Math.PI);
  sign(snap.grand?'BERGER GLOBAL EXPO':L('РЕСЕПШЕН','RECEPTION','接待处'),L('Деловой запрос','Business enquiry','商务咨询'),2.8,.50,0,.76,21.55,Math.PI,world,{type:'service',id:'reception'});
  for(const side of [-1,1]){sofa(side*4.4,22.1,0);table(side*4.4,21.02);loungeChair(side*5.7,20.7,-side*Math.PI/2);plant(side*6.5,23.6);sign(side===-1?'MEETING LOUNGE':'VIP LOUNGE',L('Запросить встречу','Request a meeting','预约会谈'),2.25,.64,side*4.4,2.1,snap.grand?24.61:24.94,Math.PI,world,{type:'service',id:side===-1?'meeting':'vip'});person(side*3.8,20.5,side*Math.PI/3,world,0x536575);}
- const mainStaff=person(0,22.9,Math.PI,world,0x25394b);if(snap.grand){professionalUpgrade('consultant',mainStaff,1.85,1.76,1,0,true);if(quality.value!=='low'){for(const side of [-1,1]){const p=person(side*3.25,10,0,world,side<0?0x34445b:0x797267);animated.push({type:'pavilionVisitor',object:p,x:side*3.25,z:10,span:3.1,phase:side<0?.8:3.2,yaw:0});professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}}}for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});}
+ if(snap.grand){for(const side of [-1,1])atriumFlowers(side*1.65,1.19,22.03);if(quality.value!=='low'){for(const side of [-1,1]){const balcony=group(side*6.02,4.64,8.2+(side+1)*3.2);const guest=person(0,0,-side*Math.PI/2,balcony,side<0?0x354357:0x73695d);animated.push({type:'conversation',object:guest,base:-side*Math.PI/2,phase:side});professionalUpgrade(side<0?'executive':'consultant',guest,1.85,1.76,1,0,true);}}}const mainStaff=person(0,22.9,Math.PI,world,0x25394b);if(snap.grand){professionalUpgrade('consultant',mainStaff,1.85,1.76,1,0,true);if(quality.value!=='low'){for(const side of [-1,1]){const p=person(side*3.25,10,0,world,side<0?0x34445b:0x797267);animated.push({type:'pavilionVisitor',object:p,x:side*3.25,z:10,span:3.1,phase:side<0?.8:3.2,yaw:0});professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}}}for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});if(snap.grand)professionalUpgrade(side<0?'executive':'consultant',p,1.85,1.76,1,0,true);}
 }
 function disposeScene(){disposeCinema();sceneEpoch++;for(const a of professionalInstances){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.mixer.getRoot());}professionalInstances=[];professionalSceneCount=0;loadedFurnishings=0;carDemos.clear();if(!scene){modelSlots.clear();return;}for(const m of mirrors)m.dispose();mirrors=[];const ms=new Set(),gs=new Set();for(const slot of modelSlots.values()){if(slot.external){slot.root.remove(slot.external);freeModel(slot.external);}}scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}if(o.shadow?.map)o.shadow.map.dispose();});for(const g of gs)g.dispose();for(const m of ms)if(!Object.values(materials).includes(m))m.dispose();for(const t of textures)t.dispose();textures=[];geometries.clear();modelSlots.clear();scene.clear();}
 // Outdoor concept plaza. Uses the same bounded pedestrian path as the atrium.
