@@ -87,6 +87,57 @@ def fetch(source, now):
         raw = res.read(LIMIT+1)
     return parse(raw,source,now)
 
+
+VIDEO_CHANNELS = [{"id":"mit-video","channel":"UCFe-pfe0a9bDvWy74Jd7vFg"},{"id":"boston-video","channel":"UC7vVhkEfw4nOGp8TyDk7RcQ"},{"id":"porsche-video","channel":"UC_BaxRhNREI_V0DVXjXDALA"},{"id":"nist-video","channel":"UCelItQpbih_hBrNSA5cRZyw"}]
+YT = "{http://www.youtube.com/xml/schemas/2015}"
+ATOM = "{http://www.w3.org/2005/Atom}"
+
+def parse_video(raw, channel, now):
+    if len(raw) > LIMIT or re.search(br"<!\s*(DOCTYPE|ENTITY)", raw, re.I):
+        raise ValueError("unsafe video XML")
+    root = ET.fromstring(raw)
+    if root.tag != ATOM+"feed":
+        raise ValueError("not Atom")
+    found = []
+    for entry in root.findall(ATOM+"entry")[:30]:
+        vid = entry.findtext(YT+"videoId","")
+        cid = entry.findtext(YT+"channelId","")
+        title = " ".join(entry.findtext(ATOM+"title","").split())
+        published = date(entry.findtext(ATOM+"published",""))
+        if cid != channel["channel"] or not re.fullmatch(r"[A-Za-z0-9_-]{11}",vid):
+            continue
+        if not title or len(title)>220 or not published or published > now+dt.timedelta(hours=6) or published < now-dt.timedelta(days=90):
+            continue
+        found.append(dict(id=vid,source=channel["id"],title=title,date=published.isoformat()))
+    return found[:12]
+
+def fetch_video(channel, now):
+    url = "https://www.youtube.com/feeds/videos.xml?channel_id="+channel["channel"]
+    req = urllib.request.Request(url,headers={"User-Agent":"BERGER MEDIA video link index/1.0","Accept":"application/atom+xml, application/xml"})
+    with urllib.request.build_opener(SafeRedirect(["www.youtube.com","youtube.com"])).open(req,timeout=18) as res:
+        if not safe_url(res.geturl(),["www.youtube.com","youtube.com"]):
+            raise ValueError("video response host")
+        return parse_video(res.read(LIMIT+1),channel,now)
+
+def refresh_videos(previous, now):
+    previous=previous or {}
+    def one(channel):
+        try:
+            return channel["id"],fetch_video(channel,now),True
+        except Exception as e:
+            print(channel["id"],"FAILED",type(e).__name__)
+            return channel["id"],[],False
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results=list(pool.map(one,VIDEO_CHANNELS))
+    successful={sid for sid,_,ok in results if ok}
+    old=[x for x in previous.get("items",[]) if x.get("source") not in successful and date(x.get("date","")) and date(x["date"])>=now-dt.timedelta(days=90)]
+    merged=old+[x for _,items,_ in results for x in items]
+    dedup={}
+    for x in sorted(merged,key=lambda x:x["date"],reverse=True):
+        dedup.setdefault(x["id"],x)
+    print("Successful video feeds:",len(successful),"of",len(VIDEO_CHANNELS),"videos:",len(dedup))
+    return {"last_success":now.isoformat() if successful else previous.get("last_success"),"status":{sid:("ok" if ok else "failed") for sid,_,ok in results},"items":list(dedup.values())[:48]}
+
 def run():
     sources=json.loads((ROOT/"tools/media_sources.json").read_text())
     path=ROOT/"assets/data.js"
@@ -111,6 +162,7 @@ def run():
     for x in sorted(merged,key=lambda x:x["date"],reverse=True):
         dedup.setdefault(x["url"],x)
     data={"last_success":now.isoformat() if successful else previous.get("last_success"),"status":status,"items":list(dedup.values())[:240]}
+    data["video"]=refresh_videos(previous.get("video"),now)
     # JSON in a standalone JavaScript file. UI uses textContent, never remote HTML.
     new=before+START+"const MEDIA_FEED="+json.dumps(data,ensure_ascii=True,separators=(",",":"))+";"+END+after
     path.write_text(new)
@@ -126,7 +178,11 @@ def test():
     try: parse(b'<!DOCTYPE x><rss/>',source,now)
     except ValueError: pass
     else: raise AssertionError("DTD accepted")
-    print("Media RSS parser checks passed")
+    channel=VIDEO_CHANNELS[0]
+    atom=('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><entry><yt:videoId>abcdefghijk</yt:videoId><yt:channelId>'+channel["channel"]+'</yt:channelId><title>Example video</title><published>2026-12-14T12:00:00Z</published></entry><entry><yt:videoId>bad</yt:videoId><yt:channelId>wrong</yt:channelId><title>Invalid</title><published>2026-12-14T12:00:00Z</published></entry></feed>').encode()
+    records=parse_video(atom,channel,now)
+    assert len(records)==1 and records[0]["id"]=="abcdefghijk"
+    print("Media RSS and video parser checks passed")
 
 if __name__=="__main__":
     test() if "--test" in sys.argv else run()
