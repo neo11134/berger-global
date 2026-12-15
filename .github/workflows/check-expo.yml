@@ -22,7 +22,10 @@ jobs:
       - run: node --input-type=module --check < assets/expo-immersive.js
       - name: Check approved atrium first
         run: EXPO_FOCUS=atrium node tools/check_expo.cjs
-      - run: node tools/check_expo.cjs
+      - name: Check full EXPO with required professional asset pack
+        env:
+          EXPO_REQUIRE_PACK: '1'
+        run: node tools/check_expo.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

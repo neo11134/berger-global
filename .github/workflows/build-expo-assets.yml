@@ -29,6 +29,10 @@ jobs:
             exit 0
           fi
           git checkout -B expo-v24-asset-pipeline "$HEAD_SHA"
+          if [ -s assets/models/expo-v24/manifest.json ] && [ -s assets/models/expo-v24/reception.glb ] && [ -s assets/models/expo-v24/plant.glb ] && [ -s assets/models/expo-v24/chair.glb ] && [ -s assets/models/expo-v24/table.glb ]; then
+            echo "Verified asset pack already committed; no additional branch changes"
+            exit 0
+          fi
           mkdir -p assets/models/expo-v24
           for n in plant.glb chair.glb table.glb reception.glb marble-diff.jpg marble-nor_gl.jpg marble-rough.jpg leather-diff.jpg leather-nor_gl.jpg leather-rough.jpg LICENSE.txt manifest.json; do
             test -s "expo-asset-build/public/$n"
