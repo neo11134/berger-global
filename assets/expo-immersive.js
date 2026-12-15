@@ -211,7 +211,7 @@ case 'lab':counter();for(const x of [-.50,.50]){C(.15,.16,.38,x,1.18,.12,M.glass
 case 'bottles':counter();bottles();break;
 case 'samples':counter();for(let i=0;i<6;i++)B(.32,.08+i*.045,.34,(i%3-1)*.43,1.02+( .08+i*.045)/2,Math.floor(i/3)*.49-.24,i%2?tone:M.gold);break;
 case 'boxes':case 'containers':for(let i=0;i<5;i++){let x=i%2?.42:-.42,z=Math.floor(i/2)*.73-.75;B(.70,.56,.64,x,.49,z,i%2?M.wood:tone);B(.05,.56,.65,x,.49,z,M.white);B(.70,.05,.65,x,.79,z,M.gold);}break;
-case 'conveyor':B(1.55,.22,2.30,0,.91,0,M.metal);for(let z=-.99;z<1.1;z+=.18){const r=C(.066,.066,1.47,0,1.06,z,M.grey);r.rotation.z=Math.PI/2;}for(const x of [-.62,.62])for(const z of [-.85,.85])B(.10,.70,.10,x,.52,z,M.metal);for(let i=0;i<3;i++)B(.42,.28,.36,0,1.27,-.67+i*.67,tone);break;
+case 'conveyor':B(1.55,.22,2.30,0,.91,0,M.metal);for(let z=-.99;z<1.1;z+=.18){const r=C(.066,.066,1.47,0,1.06,z,M.grey);r.rotation.z=Math.PI/2;}for(const x of [-.62,.62])for(const z of [-.85,.85])B(.10,.70,.10,x,.52,z,M.metal);for(let i=0;i<3;i++){const parcel=B(.42,.28,.36,0,1.27,-.67+i*.67,tone);animated.push({type:'conveyorParcel',object:parcel,phase:i/3});}break;
 case 'press':case 'lathe':B(1.6,.48,1.55,0,.48,0,tone);for(const x of [-.67,.67])B(.19,1.19,.25,x,1.29,.35,M.metal);B(1.60,.31,.78,0,1.97,.35,tone);C(.19,.19,.56,0,1.53,.1,M.metal);B(.75,.10,.6,0,.80,.1,M.metal);break;
 case 'metal':for(let i=0;i<5;i++){const z=-.9+i*.42;const r=C(.16,.16,1.55,0,.43,z,M.metal);r.rotation.z=Math.PI/2;}B(1.55,.16,1.5,0,.73,0,tone);break;
 case 'motor':B(1.42,.19,1.25,0,.31,0,M.black);{const body=C(.39,.39,1.05,0,.89,0,tone);body.rotation.z=Math.PI/2;for(let i=0;i<7;i++){const ring=C(.43,.43,.045,-.48+i*.16,.89,0,M.metal);ring.rotation.z=Math.PI/2;}const shaft=C(.11,.11,.44,.74,.89,0,M.metal);shaft.rotation.z=Math.PI/2;}break;
@@ -244,6 +244,36 @@ default:counter();display();break;
 }
 }
 
+// Illustrative robot demonstrator; not a manufacturer's model or motion specification.
+function robotDemonstrator(g){
+ const M=materials,paint=material(0xc89342,.34,.45);
+ cyl(.49,.57,.28,0,.36,0,M.metal,g);
+ const base=group(0,.50,0,g);
+ cyl(.37,.40,.16,0,.08,0,M.black,base);
+ const shoulder=group(0,.16,0,base);
+ sphere(.18,0,0,0,M.metal,shoulder);
+ pipe([0,0,0],[0,.72,0],.13,paint,shoulder);
+ const elbow=group(0,.72,0,shoulder);
+ sphere(.17,0,0,0,M.metal,elbow);
+ pipe([0,0,0],[0,.55,-.24],.105,paint,elbow);
+ const wrist=group(0,.55,-.24,elbow);
+ sphere(.105,0,0,0,M.metal,wrist);
+ box(.19,.12,.19,0,-.10,0,M.black,wrist);
+ const jaws=[-1,1].map(side=>{const j=group(side*.065,-.16,0,wrist);box(.055,.18,.065,0,-.08,0,M.metal,j);return j;});
+ const indicator=material(0x64d9b2,.35,.15,{emissive:0x35bb82,emissiveIntensity:1.0});
+ sphere(.045,0,.18,.39,indicator,base);
+ shoulder.rotation.x=-.30;elbow.rotation.x=-.45;
+ animated.push({type:'robotCycle',object:base,shoulder,elbow,wrist,jaws,indicator});
+}
+function agvDemonstrator(g){
+ const M=materials;
+ const cart=group(0,0,0,g);
+ box(1.45,.31,2,0,.38,0,M.navy2,cart);box(1.4,.045,1.85,0,.565,0,M.white,cart);
+ cyl(.13,.13,.12,0,.65,-.42,M.black,cart);
+ for(const side of [-1,1]){box(.10,.085,.34,side*.67,.42,-.75,M.blueLight,cart);for(const z of [-.65,.65]){const wheel=cyl(.11,.11,.08,side*.68,.28,z,M.rubber,cart,16);wheel.rotation.z=Math.PI/2;}}
+ box(.61,.35,.63,0,.76,.22,M.wood,cart);
+ animated.push({type:'agvCycle',object:cart});
+}
 function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup;
  box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);
  const stand=(label)=>{box(1.37,1.24,.55,0,.8,.08,M.white,g);box(1.4,.075,.6,0,1.46,.08,M.metal,g);sign(label,L('Демонстрационная концепция','Concept exhibit','概念展品'),1.2,.64,0,1.02,-.21,Math.PI,g,null,'light');};
@@ -257,8 +287,8 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  for(const a of [-1,1]){box(.31,.075,.025,a*.42,.70,-1.22,M.blueLight,g,false);box(.30,.055,.025,a*.42,.65,1.23,material(0x9e201a,.32,.2,{emissive:0x9e1510,emissiveIntensity:.75}),g,false);}
  box(.65,.11,.025,0,.50,-1.22,M.black,g);box(.42,.12,.026,0,.51,1.23,M.black,g);};
  if(h<13&&earlyExhibits[h][b]){thematicExhibit(earlyExhibits[h][b],g,snap.products[b],b);}
- else if(h===0&&b===0){cyl(.49,.57,.28,0,.36,0,M.metal,g);const arm=group(0,.50,0,g);const p=[[0,0,0],[0,.91,.03],[.22,1.55,-.48],[.35,1.06,-.97]];for(let i=0;i<p.length-1;i++){pipe(p[i],p[i+1],.13,M.gold,arm);sphere(.17,...p[i+1],M.metal,arm);}box(.24,.12,.30,.35,1.04,-.99,M.black,arm);animated.push({type:'arm',object:arm,base:0});}
- else if(h===0&&b===1){box(1.45,.31,2,0,.38,0,M.navy2,g);box(1.4,.045,1.85,0,.565,0,M.white,g);cyl(.13,.13,.12,0,.65,-.42,M.black,g);for(const side of [-1,1])box(.1,.085,.34,side*.67,.42,-.75,M.blueLight,g);}
+ else if(h===0&&b===0){robotDemonstrator(g);}
+ else if(h===0&&b===1){agvDemonstrator(g);}
  else if(h===8||h===9){const train=h===8;box(1.38,.18,2.55,0,.40,0,M.black,g);box(1.42,.91,2.48,0,.94,0,M.white,g);box(1.43,.09,2.35,0,1.44,.02,M.navy,g);for(const side of [-1,1]){for(let j=0;j<4;j++)box(.025,.38,.43,side*.72,1.12,-.87+j*.56,M.navy2,g);box(.03,.13,2.35,side*.73,.66,0,M.gold,g);}box(1.22,.39,.025,0,1.14,-1.25,M.navy2,g);for(const a of [-1,1]){box(.19,.10,.03,a*.46,.61,-1.27,M.blueLight,g);for(const zz of [-.85,.85]){const wheel=cyl(train?.19:.25,train?.19:.25,.18,a*.68,.40,zz,M.rubber,g,24);wheel.rotation.z=Math.PI/2;}}if(train){for(const x of [-.51,.51])box(.09,.07,2.75,x,.24,0,M.metal,g);for(let z=-1.25;z<=1.25;z+=.32)box(1.35,.04,.08,0,.22,z,M.wood,g);}}
  else if(h===6){box(.95,.50,1.9,0,.76,0,M.green,g);box(.83,.78,.85,0,1.35,.48,M.glass,g);box(1,.08,.91,0,1.78,.48,M.green,g);for(const side of [-1,1])for(const z of [-.65,.67]){const r=z>0?.49:.32;const w=cyl(r,r,.31,side*.58,r+.21,z,M.rubber,g,28);w.rotation.z=Math.PI/2;const hub=cyl(r*.47,r*.47,.33,side*.58,r+.21,z,M.gold,g);hub.rotation.z=Math.PI/2;}}
  else if(h===7){for(const a of [-.55,.55]){box(.40,.34,1.96,a,.43,0,M.rubber,g);for(let z=-.87;z<1;z+=.16)box(.42,.06,.05,a,.62,z,M.metal,g);}box(1.31,.45,1.48,0,.85,.12,M.gold,g);box(.58,.68,.67,.29,1.4,.31,M.glass,g);const points=[[0,1.05,-.10],[-.2,2.12,-.44],[-.2,1.25,-1.02]];for(let i=0;i<2;i++)pipe(points[i],points[i+1],.105,M.gold,g);box(.51,.28,.40,-.2,1.09,-1.17,M.metal,g);}
@@ -337,7 +367,7 @@ function drawScene(ts){frame=0;if(!active||!visible||document.hidden)return;let 
  const k=1-Math.exp(-dt*13);walkVelocity+=(desired-walkVelocity)*k;strafeVelocity+=(desiredStrafe-strafeVelocity)*k;turnVelocity+=(desiredTurn-turnVelocity)*k;
  if(Math.abs(walkVelocity)+Math.abs(strafeVelocity)+Math.abs(turnVelocity)>.015){walkPose=advanceWalk(s.hall,walkPose,walkVelocity,turnVelocity,dt,strafeVelocity);if(ts-lastSync>55){syncWalk(walkPose);lastSync=ts;}}else if(lastBridgePose){syncWalk(walkPose);lastBridgePose=null;walkPose=null;walkVelocity=strafeVelocity=turnVelocity=0;}
  }else stopWalk();
- if(motion.checked&&!reduced()){for(const a of animated){if(a.object.parent&&!a.object.parent.visible)continue;if(a.type==='screen'){a.object.material.map=a.slides[Math.floor(ts/4200+a.phase)%a.slides.length];}else if(a.type==='rotor')a.object.rotation.z+=dt*.32;else if(a.type==='person')a.object.rotation.y=a.base+Math.sin(ts*.00065)*.055;else if(a.type==='pavilionVisitor'){const clock=ts*.00044+a.phase,velocity=Math.cos(clock),z=a.z+Math.sin(clock)*a.span;a.object.position.z=z;const facing=velocity>0?Math.PI:0;const delta=Math.atan2(Math.sin(facing-a.yaw),Math.cos(facing-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*5));a.object.rotation.y=a.yaw;gait(a.object,ts*.0044+a.phase,Math.abs(velocity)*.32);}else if(a.type==='visitor'){const v=Math.sin(ts*.00035+a.phase),speed=Math.cos(ts*.00035+a.phase);a.object.position.z=a.z+v*1.1;a.object.rotation.y=speed>0?Math.PI:0;gait(a.object,ts*.004+a.phase,Math.abs(speed)*.27);}else a.object.rotation.y=Math.sin(ts*.00036)*.26;}}
+ if(motion.checked&&!reduced()){for(const a of animated){let visibleExhibit=true;for(let p=a.object;p;p=p.parent)if(!p.visible){visibleExhibit=false;break;}if(!visibleExhibit)continue;if(a.type==='screen'){a.object.material.map=a.slides[Math.floor(ts/4200+a.phase)%a.slides.length];}else if(a.type==='rotor')a.object.rotation.z+=dt*.32;else if(a.type==='person')a.object.rotation.y=a.base+Math.sin(ts*.00065)*.055;else if(a.type==='robotCycle'){const t=ts*.0006,k=Math.sin(t),v=Math.cos(t);a.object.rotation.y=k*.55;a.shoulder.rotation.x=-.30+.24*v;a.elbow.rotation.x=-.50+.32*Math.sin(t+.8);a.wrist.rotation.x=.20*Math.sin(t-.5);const grip=.025+.032*(1+Math.sin(t*2))/2;a.jaws[0].position.x=-grip-.04;a.jaws[1].position.x=grip+.04;a.indicator.emissiveIntensity=.9+.45*(1+v);}else if(a.type==='agvCycle'){a.object.position.z=.25*Math.sin(ts*.00065);}else if(a.type==='conveyorParcel'){a.object.position.z=-.85+1.70*((ts*.00012+a.phase)%1);}else if(a.type==='pavilionVisitor'){const clock=ts*.00044+a.phase,velocity=Math.cos(clock),z=a.z+Math.sin(clock)*a.span;a.object.position.z=z;const facing=velocity>0?Math.PI:0;const delta=Math.atan2(Math.sin(facing-a.yaw),Math.cos(facing-a.yaw));a.yaw+=delta*(1-Math.exp(-dt*5));a.object.rotation.y=a.yaw;gait(a.object,ts*.0044+a.phase,Math.abs(velocity)*.32);}else if(a.type==='visitor'){const v=Math.sin(ts*.00035+a.phase),speed=Math.cos(ts*.00035+a.phase);a.object.position.z=a.z+v*1.1;a.object.rotation.y=speed>0?Math.PI:0;gait(a.object,ts*.004+a.phase,Math.abs(speed)*.27);}else a.object.rotation.y=Math.sin(ts*.00036)*.26;}}
  let target,look;
  if(viewMode==='guide'){guideClock+=dt;const pose=guidePose(guideClock);target=new T.Vector3(pose.x,1.67,pose.z);look=new T.Vector3(pose.x+Math.sin(pose.yaw)*8,1.70,pose.z+Math.cos(pose.yaw)*8);if(ts-guideLastUpdate>100||pose.done){bridge.guidePose(pose);guideLastUpdate=ts;}if(pose.done){viewMode='walk';view.value='walk';}}
  else if(viewMode==='overview'){target=new T.Vector3(0,s.hall===-1?6.6:4.8,1.0);look=new T.Vector3(0,0.7,17);}
