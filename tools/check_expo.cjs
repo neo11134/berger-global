@@ -102,6 +102,17 @@ assert.match(await page.locator('[name=message]').inputValue(),/14:30/);
 await page.locator('[name=message]').fill('');
 await page.locator('#liveFilter').selectOption('-1');
 
+// A synthetic valid PNG, never a real manufacturer's material.
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2sAAAAASUVORK5CYII=','base64');
+await page.locator('#brandLogo').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:png});
+await page.waitForFunction(()=>!!brandMedia.Logo);
+assert.equal(await page.locator('#brandPreview').isVisible(),true);
+assert.ok(await page.evaluate(()=>studio.faces.some(f=>f.image===brandMedia.Logo.img)));
+await page.locator('#brandPdf').setInputFiles({name:'catalog.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n% synthetic preview only\n%%EOF\n')});
+await page.waitForFunction(()=>!!brandMedia.Pdf);
+assert.equal(await page.locator('#brandPdfPreview').isVisible(),true);
+await page.locator('#brandClear').click();
+assert.equal(await page.locator('#brandPreview').isVisible(),false);
 assert.equal(await page.locator('#studioHall').inputValue(),'0');
 await page.locator('#studioHall').selectOption('1');
 await page.locator('#studioProduct').selectOption('2');
