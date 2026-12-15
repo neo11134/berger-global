@@ -819,7 +819,7 @@ function grandEntrance(graphite,stone,bronze,warm){
  // Approved entrance concept: layered black stone and bronze ceremonial portal.
  const portalStone=material(0x45413c,.42,.12,{map:referenceMarble()}),trim=material(0xb59058,.32,.76),cream=material(0xd5c4aa,.85),navy=material(0x26374d,.89);
  for(const side of [-1,1]){
-  box(.62,8.48,.65,side*5.42,4.24,.32,portalStone,g);
+  box(.98,8.48,1.04,side*5.68,4.24,.40,portalStone,g);for(const y of [.23,3.8,7.94,8.25]){box(1.13,.19,1.18,side*5.68,y,.40,trim,g);}box(.10,7.34,.04,side*5.34,4.08,.94,trim,g,false);box(.10,7.34,.04,side*6.02,4.08,.94,trim,g,false);
   box(.15,8.46,.78,side*5.04,4.23,.38,trim,g);
   box(.048,8.25,.04,side*5.14,4.26,.80,warm,g,false);
   box(.12,8.46,.10,side*5.81,4.23,.68,trim,g);
@@ -830,9 +830,9 @@ function grandEntrance(graphite,stone,bronze,warm){
   cyl(.36,.36,.065,0,.53,.74,trim,lounge,24);cyl(.26,.26,.49,0,.25,.74,trim,lounge,24);cyl(.12,.10,.15,0,.64,.74,cream,lounge,16);
   for(let n=0;n<7;n++){const a=n*2.399;sphere(.073,Math.cos(a)*.12,.76+(n%2)*.045,.74+Math.sin(a)*.12,M.white,lounge);}
  }
- box(11.45,.46,.78,0,8.42,.34,trim,g);box(11.12,.05,.04,0,8.14,.75,warm,g,false);
+ box(11.95,.58,1.08,0,8.42,.34,trim,g);box(11.66,.15,1.18,0,8.08,.34,graphite,g);box(11.74,.045,.06,0,8.0,.95,warm,g,false);box(11.12,.05,.04,0,8.14,.75,warm,g,false);
  box(10.03,1.84,.46,0,7.23,.24,portalStone,g);
- box(10.72,.34,2.18,0,6.12,.88,trim,g);
+ box(10.72,.44,2.18,0,6.12,.88,trim,g);box(10.62,.12,2.05,0,5.84,.88,graphite,g);box(10.45,.06,1.93,0,5.75,.88,trim,g);
  box(10.43,.045,.045,0,5.92,1.94,warm,g,false);
  for(let x=-4.5;x<=4.5;x+=1.5){box(.036,.035,1.86,x,5.93,.89,warm,g,false);cyl(.045,.045,.025,x,5.92,1.65,warm,g,12);}
  // Front wall has an opening 10.4 m wide and 6.2 m high.
@@ -840,8 +840,8 @@ function grandEntrance(graphite,stone,bronze,warm){
  box(10.4,2.8,.22,0,7.6,-.10,graphite,g);
  box(10.55,.22,.38,0,6.12,.02,bronze,g);box(10.45,.12,.38,0,3.18,.02,bronze,g);
  // Tall fixed panes, narrow mullions and four central sliding-door leaves.
- for(let i=0;i<8;i++){const x=-4.55+i*1.30;box(1.25,2.77,.035,x,4.65,.03,glazing,g,false);box(.045,2.94,.09,x-.65,4.65,.03,bronze,g);}
- for(const side of [-1,1])for(const x of [3.30,4.59]){box(1.22,3.03,.035,side*x,1.56,.03,glazing,g,false);box(.05,3.12,.09,side*(x-.64),1.56,.03,bronze,g);}
+ for(let i=0;i<8;i++){const x=-4.55+i*1.30;box(1.25,2.77,.035,x,4.65,.03,glazing,g,false);box(.085,2.94,.22,x-.65,4.65,.03,bronze,g);}
+ for(const side of [-1,1])for(const x of [3.30,4.59]){box(1.22,3.03,.035,side*x,1.56,.03,glazing,g,false);box(.085,3.12,.20,side*(x-.64),1.56,.03,bronze,g);}
  const entranceDoors=[];for(const x of [-1.95,-.65,.65,1.95]){const leaf=group(x,0,0,g);box(1.25,3.00,.035,0,1.54,.08,glazing,leaf,false);for(const dx of [-.63,.63])box(.045,3.08,.07,dx,1.56,.09,M.metal,leaf);box(.055,.37,.09,x<0?.44:-.44,1.18,.15,bronze,leaf);if(Math.abs(x)<1)entranceDoors.push({panel:leaf,axis:'x',start:x,direction:Math.sign(x),distance:1.28});}
  box(5.24,.035,.16,0,3.11,.16,trim,g,false);
  box(5.25,.075,.35,0,3.05,.10,M.black,g);
@@ -884,9 +884,9 @@ function grandCeiling(graphite,bronze,warm){
  // Raised glass canopy over the boulevard, with a bright sky beyond the transparent panels.
  const skyMat=new T.MeshBasicMaterial({color:0x96bad9,side:T.DoubleSide});
  box(5.1,.04,24.4,0,9.34,12.5,skyMat,world,false);
- for(let z=1;z<25;z+=2.0){for(const side of [-1,1]){const a=[side*2.50,8.75,z],b=[0,9.25,z];pipe(a,b,.055,M.metal);const pane=box(2.53,.022,1.93,side*1.25,9.0,z+.96,glass,world,false);pane.rotation.z=-side*Math.atan2(.5,2.5);}
- pipe([-2.5,8.75,z],[2.5,8.75,z],.032,bronze);}
- for(const x of [-2.5,-1.25,0,1.25,2.5])pipe([x,9.25-Math.abs(x)*.20,.3],[x,9.25-Math.abs(x)*.20,24.7],.036,M.metal);
+ for(let z=1;z<25;z+=2.0){for(const side of [-1,1]){const a=[side*2.50,8.75,z],b=[0,9.25,z];pipe(a,b,.105,M.metal);const pane=box(2.53,.022,1.93,side*1.25,9.0,z+.96,glass,world,false);pane.rotation.z=-side*Math.atan2(.5,2.5);}
+ box(5.18,.16,.17,0,8.70,z,bronze,world,false);if(Math.round((z-1)/2)%3===0){for(const side of [-1,1]){pipe([side*2.50,8.64,z],[0,9.16,z],.065,bronze);box(.24,.25,.24,side*2.47,8.70,z,graphite,world,false);}box(.28,.18,.24,0,9.12,z,bronze,world,false);}}
+ for(const x of [-2.5,-1.25,0,1.25,2.5])pipe([x,9.25-Math.abs(x)*.20,.3],[x,9.25-Math.abs(x)*.20,24.7],.075,M.metal);
  // Sculpted longitudinal walnut/bronze fins following a gentle wave.
  const wood=material(0x795638,.38,.28);for(const side of [-1,1]){
  for(let i=0;i<17;i++){const pts=[];for(let j=0;j<=32;j++){const z=.35+j*24.3/32;const wave=.30*Math.sin(z*.39)+.16*Math.sin(z*.71);pts.push(new T.Vector3(side*(2.70+i*.25+wave),8.43-.25*Math.sin(z*.32+i*.08),z));}
@@ -894,6 +894,36 @@ function grandCeiling(graphite,bronze,warm){
  if(i===1||i===8||i===15){const c=new T.CatmullRomCurve3(pts.map(p=>p.clone().add(new T.Vector3(0,-.073,0))));mesh(new T.TubeGeometry(c,64,.023,6,false),warm,0,0,0,world,false);}}
  const points=[];for(let z=1.5;z<24;z+=2)points.push([side*6.66,4.34,z]);detailInstances(.18,.024,.18,points,M.black);detailInstances(.11,.028,.11,points.map(p=>[p[0],p[1]-.018,p[2]]),warm);
  }
+}
+// Architectural visualization only: side stairs are decorative, not a second-floor navigation route.
+function monumentalSideStructure(graphite,stone,bronze,warm){
+ const M=materials;
+ for(const side of [-1,1]){
+ // Place stair flights in rear side bays, away from the central walk corridor and entrance lounges.
+ const x=side*6.23,w=1.65,start=21.4,end=15.4,steps=24,rise=4.63/steps,run=(start-end)/steps;
+ for(let i=0;i<steps;i++){
+ const y=(i+1)*rise,z=start-(i+.5)*run;
+ box(w,rise+.07,run+.028,x,y-(rise+.07)/2,z,stone,world,false);
+ box(w+.025,.045,run+.018,x,y+.015,z,graphite,world,false);
+ box(w-.10,.025,.025,x,y+.041,z+run*.48,warm,world,false);
+ }
+ for(const dx of [-w*.5,w*.5]){
+ const px=x+dx;
+ pipe([px,.98,start],[px,5.63,end],.055,bronze);
+ for(let i=0;i<=steps;i+=3){const z=start-i*run,y=i*rise;box(.055,1,.055,px,y+.50,z,bronze,world,false);}
+ const length=Math.hypot(start-end,4.63),glass=box(.026,.85,length,px,2.79,(start+end)/2,M.glass,world,false);glass.rotation.x=Math.atan2(4.63,start-end);
+ }
+ box(1.74,.34,1.05,x,4.46,end-.46,stone,world,false);
+ // Recessed structural bays and deeper roof perimeter soffits.
+ for(const z of [3.2,9.2,15.2,21.2]){
+ box(4.52,.25,.28,side*5.17,8.70,z,graphite,world,false);
+ box(4.47,.07,.38,side*5.17,8.53,z,bronze,world,false);
+ box(4.32,.025,.035,side*5.17,8.47,z,warm,world,false);
+ }
+ for(let tier=0;tier<3;tier++){const xx=side*(7.04-tier*.36),y=8.88-tier*.17;box(.31,.18,24,xx,y,12.5,graphite,world,false);box(.35,.052,24,xx,y-.11,12.5,bronze,world,false);box(.035,.025,23.8,xx-side*.13,y-.15,12.5,warm,world,false);}
+ }
+ // Heavy exterior canopy bracing above fixed glazing; no obstruction of moving door leaves.
+ for(const z of [-.6,-2.0,-3.45]){box(9.8,.18,.17,0,3.82,z,bronze,world,false);for(const side of [-1,1])pipe([side*4.85,3.69,z],[side*2.5,3.91,z],.06,bronze);}
 }
 function grandArchitecture(){
  const M=materials;
@@ -904,13 +934,13 @@ function grandArchitecture(){
  for(const side of [-1,1]){
  box(.09,.014,24.2,side*2.35,.014,12.5,bronze,world,false);
  box(.22,9,25,side*7.58,4.5,12.5,graphite);
- box(2.15,.22,24,side*6.43,4.52,12.5,shell);box(.10,.30,24,side*5.31,4.47,12.5,graphite);box(.09,.035,24,side*5.25,4.32,12.5,warm,world,false);
+ box(2.15,.50,24,side*6.43,4.38,12.5,shell);box(.22,.55,24,side*5.31,4.37,12.5,graphite);box(.25,.095,24,side*5.30,4.59,12.5,bronze);box(.23,.095,24,side*5.30,4.15,12.5,bronze);box(.05,.035,24,side*5.17,4.13,12.5,warm,world,false);box(1.65,.11,24,side*6.58,4.07,12.5,graphite,world,false);box(.065,.04,24,side*5.82,4.0,12.5,warm,world,false);
  box(.045,1.05,23.8,side*5.31,5.16,12.5,M.glass,world,false);box(.095,.06,24,side*5.31,5.71,12.5,bronze);
- for(let z=1.5;z<25;z+=3){box(.065,1.05,.05,side*5.31,5.16,z,M.metal);box(.32,8.9,.22,side*7.21,4.45,z,graphite);box(.07,3.8,2.78,side*7.40,6.93,z+1.35,material(0x6a8fa8,.24,.25,{emissive:0x658ba3,emissiveIntensity:.32}),world,false);box(.035,3.75,2.70,side*7.35,6.93,z+1.35,M.glass,world,false);box(.055,3.9,.045,side*7.27,6.93,z+1.35,bronze,world,false);}
+ for(let z=1.5;z<25;z+=3){box(.065,1.05,.05,side*5.31,5.16,z,M.metal);box(.64,8.9,.52,side*7.18,4.45,z,graphite);box(.08,8.85,.56,side*6.83,4.43,z,bronze,world,false);for(const y of [.20,4.16,8.55])box(.80,.18,.66,side*7.13,y,z,bronze,world,false);box(.07,3.8,2.78,side*7.40,6.93,z+1.35,material(0x6a8fa8,.24,.25,{emissive:0x658ba3,emissiveIntensity:.32}),world,false);box(.035,3.75,2.70,side*7.35,6.93,z+1.35,M.glass,world,false);box(.19,3.9,.085,side*7.27,6.93,z+1.35,bronze,world,false);for(const dy of [-1.96,1.96])box(.27,.11,2.77,side*7.24,6.93+dy,z+1.35,bronze,world,false);}
  box(.08,.07,24,side*6.6,8.73,12.5,warm,world,false);
  }
  box(15,9,.20,0,4.5,25.1,graphite);grandEntrance(graphite,shell,bronze,warm);
- grandCeiling(graphite,bronze,warm);
+ grandCeiling(graphite,bronze,warm);monumentalSideStructure(graphite,shell,bronze,warm);
  // Suspended light sculpture: three tiers of large luminous rings.
  for(const z of [6.8,13.2,19.5])for(const [r,y] of [[2.28,7.50],[1.68,6.75]]){const rim=mesh(new T.TorusGeometry(r,.104,12,80),bronze,0,y,z,world,false);rim.rotation.x=Math.PI/2;const lamp=mesh(new T.TorusGeometry(r,.046,10,80),warm,0,y-.06,z,world,false);lamp.rotation.x=Math.PI/2;for(const dx of [-r*.76,r*.76])pipe([dx,y,z],[dx,8.72,z],.009,M.metal);}
  polishedFloor(true,true);junctionShadows();scene.add(new T.HemisphereLight(0xe4f0ff,0xb6a28e,1.06),new T.AmbientLight(0xffead5,.14));
