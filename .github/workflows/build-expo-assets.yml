@@ -1,0 +1,28 @@
+name: Build EXPO professional assets
+on:
+  pull_request:
+    branches: [main]
+    paths: ['tools/prepare_expo_assets.py','tools/build_expo_assets.py','.github/workflows/build-expo-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  asset-pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/prepare_expo_assets.py
+      - name: Install Blender
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender
+      - name: Export GLB pack
+        run: blender -b -t 2 --python-exit-code 1 -P tools/build_expo_assets.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expo-professional-assets-v24
+          path: |
+            expo-asset-build/public/
+            expo-asset-build/source-report.json
+          if-no-files-found: warn
+          retention-days: 14
