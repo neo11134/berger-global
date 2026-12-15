@@ -232,6 +232,17 @@ await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.datase
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForTimeout(1000);
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-receptions.png')});
+ // Turn toward the entrance and verify the actual glazed doorway routes outside.
+ await gl.evaluate(()=>window.BergerExpo.guidePose({x:0,z:4.2,yaw:Math.PI}));
+ const entranceCanvas=gl.locator('#expoWebgl canvas');
+ await gl.waitForFunction(()=>{const p=JSON.parse(document.querySelector('#expoWebgl canvas')?.dataset.testExitPoint||'null');return p&&p.z>=-1&&p.z<=1&&Math.abs(p.x-.5)<.055&&p.y>.42&&p.y<.65;},{},{timeout:30000});
+ await entranceCanvas.screenshot({path:path.resolve('expo-preview/webgl-entrance.png')});
+ const entryBounds=await entranceCanvas.boundingBox(),exitPoint=JSON.parse(await entranceCanvas.getAttribute('data-test-exit-point'));
+ await entranceCanvas.click({position:{x:entryBounds.width*exitPoint.x,y:entryBounds.height*exitPoint.y}});
+ await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='exterior',{},{timeout:20000});
+ await gl.locator('#expoExterior').click();
+ await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='atrium',{},{timeout:20000});
+ console.log('EXPO glazed entrance and exterior routing passed');
  // Click the actual wall lettering, not just its duplicate navigation button.
  await gl.evaluate(()=>window.BergerExpo.guidePose({x:0,z:2.4,yaw:-Math.PI/2}));
  const receptionCanvas=gl.locator('#expoWebgl canvas');
