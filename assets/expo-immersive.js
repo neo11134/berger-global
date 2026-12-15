@@ -348,7 +348,7 @@ const display=(title=label)=>{B(1.48,.91,.08,0,1.37,.35,M.black);sign(title,L('�
 const counter=()=>{B(1.55,.72,.90,0,.59,0,M.white);B(1.64,.06,.98,0,.98,0,M.wood);};
 const bottles=()=>{for(let i=0;i<5;i++){const x=(i%3-1)*.43,z=Math.floor(i/3)*.51-.25,h=.27+(i%3)*.13;C(.13,.15,h,x,1.02+h/2,z,i%2?M.white:tone);C(.055,.055,.10,x,1.02+h+.05,z,M.gold);B(.19,.12,.02,x,1.14+h*.25,z-.14,M.white);}};
 switch(kind){
-case 'lift':for(const x of [-.79,.79]){B(.13,2.1,.20,x,1.25,0,tone);B(.34,.08,.54,x,.25,0,M.metal);B(.52,.07,.07,x*.52,1.08,-.42,M.gold);B(.52,.07,.07,x*.52,1.08,.42,M.gold);}B(1.43,.10,1.52,0,1.17,0,M.metal);break;
+case 'lift':{const blue=material(0x194b8c,.38,.3);for(const x of [-.79,.79]){B(.19,2.45,.24,x,1.42,0,blue);B(.34,.08,.54,x,.25,0,M.metal);B(.045,1.75,.028,x*.91,1.42,-.128,M.black);B(.15,.31,.16,x*.91,1.05,0,M.metal);P([x, .38,.12],[x,2.48,.12],.025,M.metal);for(const z of [-.42,.42]){B(.52,.075,.085,x*.63,1.08,z,M.gold);B(.28,.055,.075,x*.25,1.08,z*1.35,M.metal);C(.085,.085,.035,x*.12,1.13,z*1.35,M.rubber);}for(const z of [-.2,.2])C(.024,.024,.025,x,.30,z,M.metal);}B(.16,.32,.12,.95,1.47,0,M.black);B(.12,.10,.018,.95,1.53,-.07,M.navy2);C(.036,.036,.025,.95,1.39,-.07,M.gold);break;}
 case 'crane':B(1.45,.17,1.83,0,.33,0,M.black);P([0,.43,.38],[0,2.15,.38],.085,tone);P([0,2.15,.38],[0,2.15,-1.05],.07,M.gold);P([0,2.15,-.98],[0,1.12,-.98],.016,M.metal);B(.28,.11,.25,0,1.10,-.98,M.metal);break;
 case 'harvester':case 'seeder':case 'bulldozer':case 'roller':{B(1.24,.42,1.65,0,.63,.1,tone);B(.70,.56,.67,0,1.13,.37,M.glass);for(const x of [-.58,.58])for(const z of [-.56,.60]){const wheel=C(.24,.24,.20,x,.42,z,M.rubber);wheel.rotation.z=Math.PI/2;}if(kind==='roller'){const r=C(.36,.36,1.54,0,.51,-1.0,M.metal);r.rotation.z=Math.PI/2;}else if(kind==='bulldozer'){B(1.56,.44,.16,0,.56,-1.02,M.gold);}else{B(1.57,.14,.42,0,.55,-1.01,M.gold);for(let i=0;i<7;i++)B(.055,.20,.32,(i-3)*.22,.47,-1.15,M.metal);}}break;
 case 'screen':counter();display();break;
@@ -461,10 +461,10 @@ function carDemoControls(s){
  carDoorButton.hidden=false;carLightButton.hidden=false;
 }
 function conceptCar(g,h,b){
- const M=materials,paint=new T.MeshPhysicalMaterial({color:[0x1d3448,0x263e48,0x34383d][(h+b)%3],roughness:.27,metalness:.65,clearcoat:1,clearcoatRoughness:.18});
+ const M=materials,paint=new T.MeshPhysicalMaterial({color:h===1?0x123f84:[0x1d3448,0x263e48,0x34383d][(h+b)%3],roughness:.19,metalness:.72,clearcoat:1,clearcoatRoughness:.095});
  const windowMat=new T.MeshStandardMaterial({color:0x688795,transparent:true,opacity:.27,depthWrite:false,roughness:.16,side:T.DoubleSide});
- const leather=material(0x9a795d,.82,.02),rubber=M.rubber,lights=material(0xc9e7ff,.2,.1,{emissive:0x9dd8ff,emissiveIntensity:2.1}),rear=material(0x8e2222,.35,.15,{emissive:0xf02b24,emissiveIntensity:1});
- const root=group(0,0,0,g);
+ const leather=material(0x9a795d,.64,.02,{bumpMap:M.fabric.bumpMap,bumpScale:.006}),rubber=M.rubber,lights=material(0xc9e7ff,.2,.1,{emissive:0x9dd8ff,emissiveIntensity:2.1}),rear=material(0x8e2222,.35,.15,{emissive:0xf02b24,emissiveIntensity:1});
+ const root=group(0,0,0,g);if(h===1){root.scale.setScalar(1.28);root.position.y=-.04;}
  const profile=new T.Shape();profile.moveTo(-1.16,.43);profile.quadraticCurveTo(-1.23,.57,-1.15,.69);profile.lineTo(-.92,.80);profile.lineTo(-.50,.79);profile.lineTo(.65,.79);profile.lineTo(.92,.83);profile.quadraticCurveTo(1.13,.83,1.18,.67);profile.lineTo(1.18,.43);profile.closePath();
  const body=mesh(new T.ExtrudeGeometry(profile,{depth:1.26,bevelEnabled:true,bevelSize:.065,bevelThickness:.045,bevelSegments:3,steps:1,curveSegments:12}),paint,.63,0,0,root);body.rotation.y=-Math.PI/2;
  // Hood highlights, bumper trim and subtle panel joints.
@@ -484,7 +484,7 @@ function conceptCar(g,h,b){
  box(1.0,.13,.31,0,.84,.57,leather,root);box(.99,.31,.10,0,1.00,.73,leather,root);
  box(1.12,.13,.22,0,.92,-.38,M.black,root);box(.14,.08,.54,0,.85,.07,M.black,root);
  const steering=mesh(new T.TorusGeometry(.105,.018,8,24),M.black,-.31,1.02,-.26,root);steering.rotation.x=-.24;
- box(.25,.08,.024,0,1.0,-.254,M.blueLight,root,false);
+ box(.25,.08,.024,0,1.0,-.254,M.blueLight,root,false);box(.17,.075,.025,-.31,1.03,-.39,M.navy2,root,false);for(let n=0;n<4;n++){box(.033,.014,.026,.12+n*.058,.92,-.255,M.metal,root,false);}for(const x of [-.30,.30])for(const dx of [-.13,.13])box(.008,.015,.32,x+dx,.885,.03,M.wood,root,false);box(.12,.022,.13,0,.91,.03,M.metal,root,false);
  const doors=[];
  for(const side of [-1,1]){
   const pivot=group(side*.65,.79,-.43,root);doors.push({pivot,side});
@@ -493,17 +493,17 @@ function conceptCar(g,h,b){
   box(.029,.026,.13,side*.046,.11,.58,M.metal,pivot,false);
   const mirror=sphere(.07,side*.085,.23,.08,paint,pivot);mirror.scale.set(1.3,.65,1);
   for(const z of [-.77,.76]){
-   const wheel=cyl(.29,.29,.19,side*.71,.43,z,rubber,root,32);wheel.rotation.z=Math.PI/2;
+   const wheel=cyl(.29,.29,.19,side*.71,.43,z,rubber,root,48);wheel.rotation.z=Math.PI/2;const shoulder=mesh(new T.TorusGeometry(.252,.038,12,48),rubber,side*.802,.43,z,root,false);shoulder.rotation.y=Math.PI/2;const tread=[];for(let n=0;n<36;n++){const a=n*Math.PI/18;const block=box(.16,.008,.024,side*.71,.43+Math.cos(a)*.289,z+Math.sin(a)*.289,M.black,root,false);block.rotation.x=a;}const caliper=box(.03,.085,.065,side*.846,.49,z+.09,material(0xb22f28,.34,.3),root,false);
    const hub=cyl(.195,.195,.20,side*.72,.43,z,M.metal,root,24);hub.rotation.z=Math.PI/2;
  const brake=cyl(.125,.125,.014,side*.832,.43,z,M.grey,root,24);brake.rotation.z=Math.PI/2;
  const cap=cyl(.054,.054,.024,side*.849,.43,z,M.metal,root,16);cap.rotation.z=Math.PI/2;
  for(let j=0;j<5;j++){const a=j*Math.PI*2/5;const bolt=cyl(.012,.012,.015,side*.852,.43+Math.cos(a)*.078,z+Math.sin(a)*.078,M.black,root,8);bolt.rotation.z=Math.PI/2;}
-   for(let i=0;i<8;i++){const a=i*Math.PI/4;pipe([side*.826,.43,z],[side*.826,.43+Math.cos(a)*.17,z+Math.sin(a)*.17],.013,M.black,root);}
+   for(let i=0;i<10;i++){const a=i*Math.PI/5;pipe([side*.843,.43+Math.cos(a)*.055,z+Math.sin(a)*.055],[side*.843,.43+Math.cos(a+.13)*.177,z+Math.sin(a+.13)*.177],.012,M.metal,root);}
    const ring=mesh(new T.TorusGeometry(.24,.012,8,32),M.grey,side*.81,.43,z,root,false);ring.rotation.y=Math.PI/2;
   }
-  box(.33,.075,.028,side*.42,.70,-1.22,lights,root,false);box(.30,.055,.028,side*.42,.65,1.23,rear,root,false);
+  box(.35,.105,.026,side*.42,.70,-1.232,M.black,root,false);box(.32,.026,.031,side*.42,.73,-1.249,lights,root,false);for(const dx of [-.078,.078]){const lens=cyl(.034,.034,.024,side*.42+dx,.683,-1.249,M.metal,root,24);lens.rotation.x=Math.PI/2;box(.036,.024,.014,side*.42+dx,.683,-1.265,lights,root,false);}box(.30,.055,.028,side*.42,.65,1.23,rear,root,false);box(.27,.015,.029,side*.42,.665,1.247,rear,root,false);
  }
- box(.69,.13,.035,0,.53,-1.22,M.black,root);for(let i=0;i<6;i++)box(.62,.008,.036,0,.485+i*.018,-1.244,M.metal,root,false);
+ box(.74,.19,.035,0,.55,-1.22,M.black,root);for(let i=0;i<13;i++)box(.012,.17,.036,-.32+i*.053,.55,-1.244,M.metal,root,false);box(.77,.015,.04,0,.65,-1.244,M.metal,root,false);box(.77,.015,.04,0,.45,-1.244,M.metal,root,false);
  box(.42,.12,.026,0,.51,1.23,M.black,root);
  carDemos.set(h+'-'+b,{root,doors,lights,rear,lit:true,open:false});
 }
@@ -568,7 +568,7 @@ function modularBuilding(g){
  for(const x of [-.78,.78]){box(.14,.08,.23,x,.37,-1.16,M.stone,g);sphere(.12,x,.50,-1.16,M.green,g);}
 }
 function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup,hero=h===1&&b===1;
- if(hero){const base=cyl(2.35,2.35,.17,0,.08,0,M.black,g,64);base.scale.x=.70;const top=cyl(2.36,2.36,.025,0,.18,0,M.metal,g,64);top.scale.x=.70;const glow=cyl(2.37,2.37,.035,0,.015,0,M.light,g,64);base.add(glow);glow.position.y=-.065;
+ if(hero){const podium=photoStone(material(0x6a6765,.31,.08),'dark');const base=cyl(2.35,2.35,.17,0,.08,0,podium,g,64);base.scale.x=.70;const top=cyl(2.36,2.36,.025,0,.18,0,M.metal,g,64);top.scale.x=.70;const glow=cyl(2.37,2.37,.035,0,.015,0,M.light,g,64);base.add(glow);glow.position.y=-.065;const edge=cyl(2.36,2.36,.025,0,.153,0,M.gold,g,64);edge.scale.x=.70;sign('BERGER GLOBAL EXPO','',1.72,.13,0,.095,-2.36,Math.PI,g);
  }else{box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);}
  const stand=(label)=>{box(1.37,1.24,.55,0,.8,.08,M.white,g);box(1.4,.075,.6,0,1.46,.08,M.metal,g);sign(label,L('Демонстрационная концепция','Concept exhibit','概念展品'),1.2,.64,0,1.02,-.21,Math.PI,g,null,'light');};
  const vehicle=()=>conceptCar(g,h,b);
@@ -672,11 +672,15 @@ function expoDisplayTexture(snap,b,page){
  },1024,384);
 }
 // Dedicated automotive showroom, based on the approved premium concept.
+function autoHeroScreen(snap){
+ const M=materials,tex=canvasTexture((c,w,h)=>{const grad=c.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#061527');grad.addColorStop(1,'#184b78');c.fillStyle=grad;c.fillRect(0,0,w,h);c.strokeStyle='#69b9ff';c.lineWidth=5;c.beginPath();c.moveTo(w*.18,h*.83);c.quadraticCurveTo(w*.30,h*.69,w*.39,h*.68);c.quadraticCurveTo(w*.49,h*.46,w*.63,h*.61);c.lineTo(w*.78,h*.69);c.quadraticCurveTo(w*.85,h*.73,w*.87,h*.83);c.stroke();for(const x of [.33,.74]){c.beginPath();c.arc(w*x,h*.83,h*.079,0,Math.PI*2);c.stroke();}c.strokeStyle='#e9bb78';c.lineWidth=4;for(let n=0;n<4;n++){c.beginPath();c.moveTo(0,h*(.78+n*.045));c.lineTo(w*.24,h*(.75+n*.033));c.stroke();}c.textAlign='center';c.fillStyle='#f6d29b';c.font='bold 45px Arial';c.fillText('BERGER GLOBAL EXPO',w/2,h*.23);c.fillStyle='#f4f6fb';c.font='32px Arial';c.fillText(L('АВТОМОБИЛЬНАЯ ОТРАСЛЬ','AUTOMOTIVE INDUSTRY','汽车行业'),w/2,h*.39);},1024,512);
+ box(8.7,2.67,.12,0,4.35,24.78,M.black,world,false);const panel=mesh(new T.PlaneGeometry(8.5,2.48),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}),0,4.35,24.69,world,false);panel.rotation.y=Math.PI;for(const y of [3.06,5.64])box(8.72,.045,.045,0,y,24.62,M.gold,world,false);
+}
 function autoArchitecture(){
  const M=materials;
  const tex=canvasTexture((c,w,h)=>{const r=seeded(497);c.fillStyle='#24282e';c.fillRect(0,0,w,h);for(let i=0;i<13000;i++){c.fillStyle=r()>.5?'rgba(130,142,150,.035)':'rgba(0,0,0,.06)';c.fillRect(r()*w,r()*h,2+r()*13,1+r()*6);}for(let n=0;n<11;n++){let x=r()*w,y=r()*h;c.beginPath();c.moveTo(x,y);for(let j=0;j<15;j++){x+=r()*46-10;y+=r()*34-17;c.lineTo(x,y);}c.strokeStyle=n%3?'rgba(185,180,167,.18)':'rgba(219,192,145,.29)';c.lineWidth=.6+r()*1.5;c.stroke();}c.strokeStyle='#4b4c4e';c.lineWidth=2;c.strokeRect(0,0,w,h);},512,512);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(10,17);
- const stone=photoStone(material(0x747c86,.30,.13,{map:tex,envMapIntensity:1.05}),'dark'),ceiling=material(0x171d24,.72,.10),wall=material(0x222b35,.57,.15);
- box(15,.16,25,0,-.08,12.5,stone,world,false);box(15,.18,25,0,6.49,12.5,ceiling,world,false);
+ const stone=photoStone(material(0x42464e,.24,.08,{map:tex,bumpMap:tex,bumpScale:.006,envMapIntensity:1.12}),'dark'),ceiling=material(0x171d24,.72,.10),wall=material(0x222b35,.57,.15);
+ box(15,.16,25,0,-.08,12.5,stone,world,false);box(15,.18,25,0,6.49,12.5,ceiling,world,false);const gold=material(0xb89a63,.28,.75),warm=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffce8f,emissiveIntensity:2.4});for(const z of [4.6,12.5,20.4]){for(const [radius,y] of [[2.10,5.75],[1.37,5.30]]){const rim=mesh(new T.TorusGeometry(radius,.075,10,64),gold,0,y,z,world,false);rim.rotation.x=Math.PI/2;const strip=mesh(new T.TorusGeometry(radius,.032,8,64),warm,0,y-.045,z,world,false);strip.rotation.x=Math.PI/2;for(const dx of [-radius*.7,radius*.7])pipe([dx,y,z],[dx,6.35,z],.009,M.metal);}}for(const side of [-1,1]){const stripe=mesh(new T.TorusGeometry(2.18,.012,6,64,Math.PI),gold,side*4.85,.013,7,world,false);stripe.rotation.set(-Math.PI/2,0,side<0?Math.PI/2:-Math.PI/2);}
  for(const side of [-1,1]){
  // Architectural glazed bands above the digital displays, not transparent external scenery.
  box(.18,6.4,25,side*7.58,3.2,12.5,wall);
@@ -694,7 +698,7 @@ function autoServiceDetails(x,z,g){
  const M=materials;const cart=group(x,0,z,g),paint=material(0x202c38,.36,.46);
  box(.75,.75,.49,0,.53,0,paint,cart);for(let i=0;i<5;i++){box(.70,.10,.018,0,.25+i*.12,-.255,M.metal,cart);box(.34,.018,.035,0,.25+i*.12,-.279,M.black,cart);}
  box(.79,.045,.53,0,.93,0,M.black,cart);for(const a of [-1,1])for(const b of [-1,1]){const wheel=cyl(.075,.075,.045,a*.30,.075,b*.19,M.rubber,cart,16);wheel.rotation.z=Math.PI/2;}
- const scanner=group(0,0,1.0,cart);box(.45,.82,.39,0,.47,0,paint,scanner);box(.45,.32,.045,0,1.10,-.04,M.black,scanner);sign('DIAGNOSTICS','BERGER GLOBAL EXPO',.40,.26,0,1.10,-.071,Math.PI,scanner);
+ for(let n=0;n<4;n++){const socket=cyl(.027,.027,.055,-.24+n*.13,.986,.05,M.metal,cart,12);box(.10,.018,.025,-.23+n*.15,.962,-.12,M.black,cart,false);}const scanner=group(0,0,1.0,cart);box(.45,.82,.39,0,.47,0,paint,scanner);box(.45,.32,.045,0,1.10,-.04,M.black,scanner);const diagnostic=canvasTexture((c,w,h)=>{c.fillStyle='#102a42';c.fillRect(0,0,w,h);c.fillStyle='#a5dfff';c.font='bold 34px Arial';c.fillText('DIAGNOSTICS',24,44);c.strokeStyle='#4ac6f1';c.lineWidth=4;c.beginPath();for(let x=0;x<20;x++){const y=120+35*Math.sin(x*1.7);x?c.lineTo(24+x*23,y):c.moveTo(24,y);}c.stroke();c.fillStyle='#e6edee';c.font='23px Arial';c.fillText('SYSTEM CHECK · DEMO',24,210);},512,256);const display=mesh(new T.PlaneGeometry(.40,.26),new T.MeshBasicMaterial({map:diagnostic,side:T.DoubleSide}),0,1.10,-.071,scanner,false);display.rotation.y=Math.PI;for(let n=0;n<4;n++)box(.045,.018,.012,-.12+n*.08,.92,-.207,M.metal,scanner,false);
  for(const a of [-1,1]){const curve=new T.CatmullRomCurve3([new T.Vector3(a*.21,.80,0),new T.Vector3(a*.33,.56,.05),new T.Vector3(a*.36,.22,.02),new T.Vector3(a*.24,.13,-.06)]);mesh(new T.TubeGeometry(curve,12,.017,6,false),a<0?M.rubber:material(0x983f38,.6),0,0,0,scanner);}
 }
 function autoBooth(snap,b){
@@ -727,7 +731,7 @@ function autoBooth(snap,b){
  const dx=side*6.82,dz=z-2.27;box(.46,.65,.82,dx,.325,dz,M.black,g);box(.44,1.03,.82,dx,1.18,dz,M.glass,g,false);
  for(const [dy,r] of [[.98,.25],[1.47,.27]]){const rim=mesh(new T.TorusGeometry(r,.039,8,28),M.metal,dx-side*.05,dy,dz,g);rim.rotation.y=Math.PI/2;const hub=cyl(r*.57,r*.57,.045,dx,dy,dz,bronze,g,24);hub.rotation.z=Math.PI/2;}
  // Open lounge at the rear edge rather than beside the vehicle.
- loungeChair(side*6.15,z+3.45,side===-1?Math.PI/2:-Math.PI/2,g);table(side*5.21,z+3.46,g);plant(side*6.8,z+3.8,g);
+ loungeChair(side*6.15,z+3.45,side===-1?Math.PI/2:-Math.PI/2,g);loungeChair(side*4.22,z+3.45,side===-1?-Math.PI/2:Math.PI/2,g);table(side*5.21,z+3.46,g);atriumFlowers(side*5.21,.70,z+3.46,g);box(.20,.018,.27,side*5.20,.705,z+3.25,M.navy,g,false);palmPlanter(side*6.8,z+3.8,g,.95);if(quality.value!=='low'&&b<2){const guest=person(side*3.35,z+3.55,rot+Math.PI,g,b?0x9a8474:0x3e4c61,{woman:b===1,style:'blazer'});visitorActivity(guest,b?'phone':'documents');animateVisitorActivity(guest,0);animated.push({type:'activityGuest',object:guest,base:guest.rotation.y});}
  const target=box(3.2,1.75,4.65,x,.95,z,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);target.userData.target={type:'booth',id:b};hitTargets.push(target);
 }
 function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,front=side*2.73,back=side*7.13,g=group(0,0,0);
@@ -1045,7 +1049,7 @@ function outdoorPlaza(){
  entranceSensor={doors:outsideDoors,z:23.02,open:false,amount:0};
  for(const side of [-1,1])entranceWaterFeature(side*3.65,19,world);
 }
-function build(snap){transition=null;entranceSensor=null;delete renderer.domElement.dataset.entranceDoorState;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {if(snap.grand)grandArchitecture();else if(snap.hall===1)autoArchitecture();else{architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);}if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,snap.hall===1?.60:1.5,0,snap.hall===1?5.95:3.55,24.94,Math.PI);for(let b=0;b<4;b++)(snap.hall===1?autoBooth:booth)(snap,b);if(snap.hall!==1)sectorDesign(snap);else {const end=group();box(4.0,1.0,.75,0,.53,23.2,materials.wood,end);box(4.12,.075,.85,0,1.07,23.2,photoStone(material(0xe4ded2,.27,.10),'light'),end);box(3.8,.04,.025,0,.20,22.80,materials.light,end,false);sign('BERGER GLOBAL EXPO',L('Деловой контакт','Business enquiry','商务咨询'),2.8,.37,0,.67,22.79,Math.PI,end,{type:'business',id:1});sectorMedia(bridge.artwork?.(1,false),8.1,2.6,0,4.30,24.80,Math.PI,end);const p=person(0,23.95,Math.PI,end,0x263e50);professionalUpgrade('consultant',p,1.85,1.76,1,0,true);}plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
+function build(snap){transition=null;entranceSensor=null;delete renderer.domElement.dataset.entranceDoorState;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {if(snap.grand)grandArchitecture();else if(snap.hall===1)autoArchitecture();else{architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);}if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,snap.hall===1?.60:1.5,0,snap.hall===1?5.95:3.55,24.94,Math.PI);for(let b=0;b<4;b++)(snap.hall===1?autoBooth:booth)(snap,b);if(snap.hall!==1)sectorDesign(snap);else {autoHeroScreen(snap);const end=group();box(4.0,1.0,.75,0,.53,23.2,materials.wood,end);box(4.12,.075,.85,0,1.07,23.2,photoStone(material(0xe4ded2,.27,.10),'light'),end);box(3.8,.04,.025,0,.20,22.80,materials.light,end,false);sign('BERGER GLOBAL EXPO',L('Деловой контакт','Business enquiry','商务咨询'),2.8,.37,0,.67,22.79,Math.PI,end,{type:'business',id:1});/* Central automotive branding is provided by autoHeroScreen. */const p=person(0,23.95,Math.PI,end,0x263e50);professionalUpgrade('consultant',p,1.85,1.76,1,0,true);}plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
  sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');renderer.domElement.dataset.layout=snap.hall===1&&!exterior?'premium-auto':exterior?'exterior':snap.grand?'atrium':'standard';renderer.domElement.dataset.characterModels='0';renderer.domElement.dataset.scannedPeople='0';if(snap.grand&&!exterior)installAtriumScans();renderer.domElement.dataset.furnishingModels='0';renderer.domElement.dataset.receptionModels='0';renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();loadLeather();
 }
 // Optional cinematic post-processing: high-quality profile, with direct WebGL fallback.
