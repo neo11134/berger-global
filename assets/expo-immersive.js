@@ -120,6 +120,8 @@ const exhibitFamilies={
 70:['books','desk','books','desk'],71:['lab','lab','books','electronics'],72:['art','art','screen','screen'],
 73:['terminal','screen','electronics','desk'],74:['safety','safety','cabinet','sensor']
 };
+const earlyExhibits=[
+[null,null,'shelf','conveyor'],['lift',null,'bottles','sensor'],[null,'lamp','cabin','chair'],[null,'lab','samples','screen'],[null,'samples','water','buildings'],['screen','electronics','sensor','desk'],[null,'harvester','seeder','water'],[null,'crane','bulldozer','roller'],[null,'cabin','cabin','tools'],[null,null,null,'cabin'],[null,null,'motor','cabin'],['motor','cabinet',null,null],[null,'conveyor','conveyor','sensor']];
 const verifiedExhibitAssets={'12-0':['drill',1.45,2.1,1.5],'30-2':['toolbox',1.45,.95,1.05],'47-2':['handtruck',1.1,1.85,1.1],'19-3':['laptop',1.0,.75,.9],'68-2':['laptop',1.0,.75,.9]};
 function thematicExhibit(kind,g,label,b){const M=materials;const tone=material([0x3c6177,0x557962,0x977b58,0x647486][b%4],.44,.15);
 const B=(w,h,d,x,y,z,m=M.white)=>box(w,h,d,x,y,z,m,g);
@@ -130,6 +132,9 @@ const display=(title=label)=>{B(1.48,.91,.08,0,1.37,.35,M.black);sign(title,L('Ð
 const counter=()=>{B(1.55,.72,.90,0,.59,0,M.white);B(1.64,.06,.98,0,.98,0,M.wood);};
 const bottles=()=>{for(let i=0;i<5;i++){const x=(i%3-1)*.43,z=Math.floor(i/3)*.51-.25,h=.27+(i%3)*.13;C(.13,.15,h,x,1.02+h/2,z,i%2?M.white:tone);C(.055,.055,.10,x,1.02+h+.05,z,M.gold);B(.19,.12,.02,x,1.14+h*.25,z-.14,M.white);}};
 switch(kind){
+case 'lift':for(const x of [-.79,.79]){B(.13,2.1,.20,x,1.25,0,tone);B(.34,.08,.54,x,.25,0,M.metal);B(.52,.07,.07,x*.52,1.08,-.42,M.gold);B(.52,.07,.07,x*.52,1.08,.42,M.gold);}B(1.43,.10,1.52,0,1.17,0,M.metal);break;
+case 'crane':B(1.45,.17,1.83,0,.33,0,M.black);P([0,.43,.38],[0,2.15,.38],.085,tone);P([0,2.15,.38],[0,2.15,-1.05],.07,M.gold);P([0,2.15,-.98],[0,1.12,-.98],.016,M.metal);B(.28,.11,.25,0,1.10,-.98,M.metal);break;
+case 'harvester':case 'seeder':case 'bulldozer':case 'roller':{B(1.24,.42,1.65,0,.63,.1,tone);B(.70,.56,.67,0,1.13,.37,M.glass);for(const x of [-.58,.58])for(const z of [-.56,.60]){const wheel=C(.24,.24,.20,x,.42,z,M.rubber);wheel.rotation.z=Math.PI/2;}if(kind==='roller'){const r=C(.36,.36,1.54,0,.51,-1.0,M.metal);r.rotation.z=Math.PI/2;}else if(kind==='bulldozer'){B(1.56,.44,.16,0,.56,-1.02,M.gold);}else{B(1.57,.14,.42,0,.55,-1.01,M.gold);for(let i=0;i<7;i++)B(.055,.20,.32,(i-3)*.22,.47,-1.15,M.metal);}}break;
 case 'screen':counter();display();break;
 case 'desk':counter();display();B(.55,.025,.22,0,1.025,-.28,M.black);B(.13,.05,.22,.46,1.04,-.23,M.grey);break;
 case 'lab':counter();for(const x of [-.50,.50]){C(.15,.16,.38,x,1.18,.12,M.glass);C(.16,.16,.05,x,1.39,.12,M.metal);}P([0,1.02,.15],[0,1.75,.15],.045);P([0,1.75,.15],[.28,1.75,-.1],.035);C(.08,.08,.23,.28,1.63,-.1,M.black);B(.34,.08,.38,.28,1.06,-.1,tone);break;
@@ -181,7 +186,8 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  box(.11,.027,.025,side*.48,.86,.27,M.metal,g,false);}
  for(const a of [-1,1]){box(.31,.075,.025,a*.42,.70,-1.22,M.blueLight,g,false);box(.30,.055,.025,a*.42,.65,1.23,material(0x9e201a,.32,.2,{emissive:0x9e1510,emissiveIntensity:.75}),g,false);}
  box(.65,.11,.025,0,.50,-1.22,M.black,g);box(.42,.12,.026,0,.51,1.23,M.black,g);};
- if(h===0&&b===0){cyl(.49,.57,.28,0,.36,0,M.metal,g);const arm=group(0,.50,0,g);const p=[[0,0,0],[0,.91,.03],[.22,1.55,-.48],[.35,1.06,-.97]];for(let i=0;i<p.length-1;i++){pipe(p[i],p[i+1],.13,M.gold,arm);sphere(.17,...p[i+1],M.metal,arm);}box(.24,.12,.30,.35,1.04,-.99,M.black,arm);animated.push({type:'arm',object:arm,base:0});}
+ if(h<13&&earlyExhibits[h][b]){thematicExhibit(earlyExhibits[h][b],g,snap.products[b],b);}
+ else if(h===0&&b===0){cyl(.49,.57,.28,0,.36,0,M.metal,g);const arm=group(0,.50,0,g);const p=[[0,0,0],[0,.91,.03],[.22,1.55,-.48],[.35,1.06,-.97]];for(let i=0;i<p.length-1;i++){pipe(p[i],p[i+1],.13,M.gold,arm);sphere(.17,...p[i+1],M.metal,arm);}box(.24,.12,.30,.35,1.04,-.99,M.black,arm);animated.push({type:'arm',object:arm,base:0});}
  else if(h===0&&b===1){box(1.45,.31,2,0,.38,0,M.navy2,g);box(1.4,.045,1.85,0,.565,0,M.white,g);cyl(.13,.13,.12,0,.65,-.42,M.black,g);for(const side of [-1,1])box(.1,.085,.34,side*.67,.42,-.75,M.blueLight,g);}
  else if(h===8||h===9){const train=h===8;box(1.38,.18,2.55,0,.40,0,M.black,g);box(1.42,.91,2.48,0,.94,0,M.white,g);box(1.43,.09,2.35,0,1.44,.02,M.navy,g);for(const side of [-1,1]){for(let j=0;j<4;j++)box(.025,.38,.43,side*.72,1.12,-.87+j*.56,M.navy2,g);box(.03,.13,2.35,side*.73,.66,0,M.gold,g);}box(1.22,.39,.025,0,1.14,-1.25,M.navy2,g);for(const a of [-1,1]){box(.19,.10,.03,a*.46,.61,-1.27,M.blueLight,g);for(const zz of [-.85,.85]){const wheel=cyl(train?.19:.25,train?.19:.25,.18,a*.68,.40,zz,M.rubber,g,24);wheel.rotation.z=Math.PI/2;}}if(train){for(const x of [-.51,.51])box(.09,.07,2.75,x,.24,0,M.metal,g);for(let z=-1.25;z<=1.25;z+=.32)box(1.35,.04,.08,0,.22,z,M.wood,g);}}
  else if(h===6){box(.95,.50,1.9,0,.76,0,M.green,g);box(.83,.78,.85,0,1.35,.48,M.glass,g);box(1,.08,.91,0,1.78,.48,M.green,g);for(const side of [-1,1])for(const z of [-.65,.67]){const r=z>0?.49:.32;const w=cyl(r,r,.31,side*.58,r+.21,z,M.rubber,g,28);w.rotation.z=Math.PI/2;const hub=cyl(r*.47,r*.47,.33,side*.58,r+.21,z,M.gold,g);hub.rotation.z=Math.PI/2;}}
