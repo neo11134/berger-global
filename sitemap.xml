@@ -2,14 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://berger-global.com/</loc></url>
   <url><loc>https://berger-global.com/expo.html</loc></url>
-  <url><loc>https://berger-global.com/demo/DENTAL_PROFIT.html</loc></url>
-  <url><loc>https://berger-global.com/demo/DENTAL_CONTROL.html</loc></url>
-  <url><loc>https://berger-global.com/demo/AUTO_CONTROL.html</loc></url>
-  <url><loc>https://berger-global.com/demo/AUTO_DESIGN.html</loc></url>
-  <url><loc>https://berger-global.com/demo/BUSINESS_CONTROL.html</loc></url>
-  <url><loc>https://berger-global.com/demo/TENDER.html</loc></url>
-  <url><loc>https://berger-global.com/demo/TRADE.html</loc></url>
-  <url><loc>https://berger-global.com/demo/BUILD_PRO.html</loc></url>
-  <url><loc>https://berger-global.com/demo/OFFICE.html</loc></url>
-  <url><loc>https://berger-global.com/demo/EXPO_SYSTEM.html</loc></url>
+  <url><loc>https://berger-global.com/?media=1</loc></url>
+  <url><loc>https://berger-global.com/?direction=global</loc></url>
+  <url><loc>https://berger-global.com/?direction=global-expo</loc></url>
+  <url><loc>https://berger-global.com/?direction=ai</loc></url>
+  <url><loc>https://berger-global.com/?direction=ai-automotive</loc></url>
+  <url><loc>https://berger-global.com/?direction=ai-architecture</loc></url>
+  <url><loc>https://berger-global.com/?direction=home</loc></url>
+  <url><loc>https://berger-global.com/?direction=engineering</loc></url>
+  <url><loc>https://berger-global.com/?direction=tender</loc></url>
 </urlset>
