@@ -1,7 +1,7 @@
 name: Rebuild EXPO photographic assets
 on:
   push:
-    branches: [expo-v39-monumental-frame]
+    branches: [expo-v40-reception-led]
     paths:
       - 'scripts/expo_scan_materials.py'
       - 'scripts/expo_import_scans.py'
@@ -12,14 +12,16 @@ permissions:
   contents: write
 jobs:
   convert:
-    if: github.ref == 'refs/heads/expo-v39-monumental-frame'
+    if: github.ref == 'refs/heads/expo-v40-reception-led'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: python -m py_compile scripts/expo_scan_materials.py scripts/expo_import_scans.py scripts/expo_import_car_scan.py
       - run: node --input-type=module --check < assets/expo-immersive.js
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - name: Verify Blender NumPy dependency
+        run: blender -b --python-exit-code 1 --python-expr "import numpy; print(numpy.__version__)"
       - name: Convert real human scans
         id: people
         continue-on-error: true
@@ -69,7 +71,7 @@ jobs:
           done
           if ! git diff --cached --quiet; then
             git commit -m "Import verified textured scans for v39 visual review"
-            git push origin HEAD:expo-v39-monumental-frame
+            git push origin HEAD:expo-v40-reception-led
           fi
       - name: Require both conversions before release
         env:
