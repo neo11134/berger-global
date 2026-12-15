@@ -529,6 +529,21 @@ function installBusinessControls(help){
  ['catalogue','quotation','meeting'].forEach(kind=>{const b=document.createElement('button');b.type='button';b.className='btn secondary';b.dataset.businessRequest=kind;b.onclick=()=>{const s=bridge.snapshot();if(active&&s.hall>=0&&s.booth>=0)bridge.business(kind,s.hall,s.booth);};actions.append(b);businessButtons.push(b);});
  businessPanel.append(businessTitle,businessNote,actions);help.after(businessPanel);
 }
+// Sector-specific concept graphics, rendered as digital display textures.
+function expoDisplayTexture(snap,b,page){
+ const colors=['#527f98','#6daca9','#789b66','#547994','#7479ae','#69a99c','#ad9471','#a98473','#607eaa','#669ca8','#8a81b2','#c0a16c'];
+ const accent=colors[Math.max(0,snap.hallGroup)%colors.length];
+ const subtitle=[L('ОТРАСЛЕВОЙ ПАВИЛЬОН','INDUSTRY PAVILION','行业展馆'),L('ДЕМОНСТРАЦИОННЫЙ ЭКСПОНАТ','CONCEPT EXHIBIT','概念展品'),L('ДЕЛОВЫЕ ПЕРЕГОВОРЫ','BUSINESS ENQUIRIES','商务洽谈')][page];
+ return canvasTexture((c,w,h)=>{
+ const grad=c.createLinearGradient(0,0,w,h);grad.addColorStop(0,'#081a2b');grad.addColorStop(1,'#24394c');c.fillStyle=grad;c.fillRect(0,0,w,h);
+ c.strokeStyle=accent;c.lineWidth=2;for(let i=0;i<8;i++){c.globalAlpha=.10;c.beginPath();c.arc(w*.84,h*.52,45+i*29,0,Math.PI*2);c.stroke();}c.globalAlpha=1;
+ c.fillStyle=accent;c.fillRect(38,42,8,h-84);c.font='600 25px Arial';c.fillText('BERGER GLOBAL EXPO  /  '+String(snap.hall+1).padStart(2,'0')+'.'+String(b+1).padStart(2,'0'),66,71);
+ c.fillStyle='#f7f5ef';let title=page===0?snap.title:snap.products[b],size=66;while(size>24){c.font='600 '+size+'px Arial';if(c.measureText(title).width<w-150)break;size-=2;}c.fillText(title,66,h*.49);
+ c.fillStyle=accent;c.font='600 23px Arial';c.fillText(subtitle,68,h*.68);
+ c.fillStyle='#d2e0e6';c.font='21px Arial';c.fillText(L('Каталог · информация · запрос предложения','Catalogue · information · request quotation','目录 · 信息 · 询价'),68,h*.84);
+ c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(11,11,w-22,h-22);
+ },1024,384);
+}
 function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,front=side*2.73,back=side*7.13,g=group(0,0,0);
  const palette=[0x315e76,0x8b7352,0x426b65,0x43546c,0x536785,0x526d50,0x795948,0x604e74,0x35646c,0x7d6851,0x46647f,0x705568];const accent=material(palette[(Math.max(0,snap.hallGroup)+b)%palette.length],.42,.16);contactShadow(side*5,z,4.0,5.3,g);
  box(4.35,.12,5.8,x,.06,z,M.white,g);box(.12,3.8,5.8,back,1.95,z,M.navy,g);
@@ -536,13 +551,29 @@ function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,f
  box(4.45,.14,5.8,x,3.93,z,M.navy,g);box(.16,.66,5.8,front,3.56,z,accent,g);
  const rot=side===-1?Math.PI/2:-Math.PI/2;
  sign(snap.products[b],L('Стенд ','Stand ','展位 ')+String(b+1).padStart(2,'0'),5.28,.58,front-side*.09,3.55,z,rot,g,{type:'booth',id:b});
- const screen=sign(snap.title,L('Продукция · каталог · запрос','Products · catalogue · enquiry','产品 · 目录 · 咨询'),4.6,1.60,back-side*.10,2.65,z,rot,g,{type:'booth',id:b});for(const dy of [-.85,.85])box(.04,.035,4.66,back-side*.12,2.65+dy,z,M.blueLight,g,false);const slides=[screen.material.map,textTexture(snap.products[b],L('Демонстрационный экспонат','Concept exhibit','概念展品')),textTexture(L('ДЕЛОВАЯ ВСТРЕЧА','BUSINESS MEETING','商务洽谈'),L('Запросить предложение','Request a proposal','咨询报价'))];animated.push({type:'screen',object:screen,slides,phase:b});
+ const slides=[0,1,2].map(page=>expoDisplayTexture(snap,b,page));
+ box(.09,1.70,4.74,back-side*.08,2.65,z,M.black,g);
+ const screen=mesh(new T.PlaneGeometry(4.6,1.60),new T.MeshBasicMaterial({map:slides[0],side:T.DoubleSide}),back-side*.14,2.65,z,g,false);screen.rotation.y=rot;screen.userData.target={type:'booth',id:b};hitTargets.push(screen);animated.push({type:'screen',object:screen,slides,phase:b});
+ for(const dy of [-.85,.85])box(.04,.035,4.66,back-side*.14,2.65+dy,z,M.blueLight,g,false);
+ // Backlit panels and fine edge trim give each stand its own sector identity.
+ for(const dz of [-2.49,2.49]){
+ box(.10,2.77,.27,back-side*.11,1.68,z+dz,accent,g,false);
+ box(.02,2.52,.045,back-side*.18,1.68,z+dz,M.light,g,false);
+ }
+ box(.025,.075,5.64,front-side*.09,3.21,z,accent,g,false);
  for(const dz of [-1.9,0,1.9])box(.75,.045,.10,x,3.83,z+dz,M.light,g,false);if(quality.value!=='low'){const spot=new T.SpotLight(0xffeed9,20,6,.48,.7,1.6);spot.position.set(side*4.3,3.72,z-.45);spot.target.position.set(side*5,.7,z-.3);g.add(spot,spot.target);}
  // Visible, clickable product-information plate beside the demonstration.
  sign(L('КАТАЛОГ И ЦЕНА','CATALOGUE & QUOTE','目录与报价'),L('Нажмите для запроса','Click to enquire','点击咨询'),1.10,.44,front-side*.11,1.5,z-2.0,rot,g,{type:'business',id:b},'light');
  const counter=group(side*3.44,0,z-1.6,g);box(.78,1.03,1.16,0,.63,0,M.wood,counter);box(.86,.06,1.22,0,1.17,0,M.white,counter);box(.025,.055,1.02,-side*.41,.35,0,M.light,counter,false);
  sign('BERGER',L('Консультант · запрос','Assistant · enquiry','助手 · 咨询'),1.01,.32,-side*.40,.79,0,rot,counter,{type:'business',id:b},'light');
- box(.025,2.14,.79,front,.0+1.22,z+2.35,M.glass,g,false);
+ // Information display case: neutral samples, not representations of brands.
+ const vx=side*3.35,vz=z+2.14;
+ box(.76,.80,.69,vx,.48,vz,accent,g);box(.78,.045,.71,vx,.90,vz,M.white,g,false);
+ box(.72,.49,.65,vx,1.16,vz,M.glass,g,false);
+ for(const dx of [-.36,.36])for(const dz of [-.32,.32])box(.017,.50,.017,vx+dx,1.17,vz+dz,M.metal,g,false);
+ box(.68,.025,.61,vx,1.415,vz,M.metal,g,false);
+ for(let i=0;i<3;i++){const sz=vz-.18+i*.18;box(.19,.12+i*.045,.13,vx,1.0+i*.0225,sz,i%2?M.metal:accent,g);}
+ const info=sign(L('ИНФОРМАЦИЯ','INFORMATION','展品信息'),L('Образцы · каталог','Samples · catalogue','样品 · 目录'),.64,.25,vx-side*.39,.64,vz,rot,g,{type:'booth',id:b},'light');
  displayModel(snap.hall,b,side*5.0,z-.30,snap);
  sofa(side*6.32,z+1.83,side===-1?-Math.PI/2:Math.PI/2,g);table(side*5.55,z+2.05,g);plant(side*6.72,z-2.27,g);
  const p=person(side*3.93,z-1.65,rot,g,0x263e50);p.scale.setScalar(.94);animated.push({type:'person',object:p,base:rot});
