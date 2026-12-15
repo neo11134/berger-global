@@ -156,7 +156,7 @@ function pavilionVisitors(){
  if(quality.value==='high')conversationGroup(-4.65,13.2);
 }
 function gait(g,phase,strength){const a=g.userData.gait;if(!a)return;for(let i=0;i<2;i++){const v=Math.sin(phase+i*Math.PI)*strength;a.legs[i].rotation.x=v;a.arms[i].rotation.x=-v*.65;}}
-function polishedFloor(){if(!Reflector||quality.value==='low'||(quality.value==='auto'&&matchMedia('(pointer:coarse)').matches))return;const size=quality.value==='high'?1024:512;const mirror=new Reflector(new T.PlaneGeometry(4.44,23.7),{textureWidth:size,textureHeight:size,color:0x9ca8af,clipBias:.003,multisample:0});mirror.rotation.x=-Math.PI/2;mirror.position.set(0,.022,12.5);mirror.material.transparent=true;mirror.material.depthWrite=false;const fs=mirror.material.fragmentShader;mirror.material.fragmentShader=fs.replace(/gl_FragColor\s*=\s*vec4\(([^;]*),\s*1\.0\s*\)\s*;/,'gl_FragColor = vec4($1, 0.30);');if(mirror.material.fragmentShader===fs){mirror.dispose();return;}mirror.renderOrder=1;world.add(mirror);mirrors.push(mirror);}
+function polishedFloor(premium=false){if(!Reflector||quality.value==='low'||(quality.value==='auto'&&matchMedia('(pointer:coarse)').matches))return;const size=quality.value==='high'?1024:512;const mirror=new Reflector(new T.PlaneGeometry(premium?14.65:4.44,23.7),{textureWidth:size,textureHeight:size,color:premium?0x596573:0x9ca8af,clipBias:.003,multisample:0});mirror.rotation.x=-Math.PI/2;mirror.position.set(0,.022,12.5);mirror.material.transparent=true;mirror.material.depthWrite=false;const fs=mirror.material.fragmentShader;mirror.material.fragmentShader=fs.replace(/gl_FragColor\s*=\s*vec4\(([^;]*),\s*1\.0\s*\)\s*;/,premium?'gl_FragColor = vec4($1, 0.24);':'gl_FragColor = vec4($1, 0.30);');if(mirror.material.fragmentShader===fs){mirror.dispose();return;}mirror.renderOrder=1;world.add(mirror);mirrors.push(mirror);}
 function contactShadow(x,z,w,d,parent=world){const tex=canvasTexture((c,W,H)=>{const a=c.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2);a.addColorStop(0,'rgba(12,21,30,.30)');a.addColorStop(.5,'rgba(12,21,30,.12)');a.addColorStop(1,'rgba(12,21,30,0)');c.fillStyle=a;c.fillRect(0,0,W,H);},128,128);const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});const o=mesh(new T.PlaneGeometry(w,d),m,x,.027,z,parent,false);o.rotation.x=-Math.PI/2;}
 
 // Architectural detail pass: small-scale construction features, not new obstacles.
@@ -508,8 +508,10 @@ function modularBuilding(g){
  box(.39,.035,.43,.20,.67,.22,M.white,g);for(const x of [.05,.35])box(.035,.34,.035,x,.49,.22,M.metal,g);
  for(const x of [-.78,.78]){box(.14,.08,.23,x,.37,-1.16,M.stone,g);sphere(.12,x,.50,-1.16,M.green,g);}
 }
-function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup;
- box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);
+function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup,hero=h===1&&b===1;
+ if(hero){const base=cyl(2.35,2.35,.17,0,.08,0,M.black,g,64);base.scale.x=.64;const top=cyl(2.36,2.36,.025,0,.18,0,M.metal,g,64);top.scale.x=.64;const glow=cyl(2.36,2.36,.035,0,.015,0,M.light,g,64);glow.scale.x=.64; // rim below platform; counted with base below
+ base.add(glow);glow.position.y=-.065;glow.scale.x=1;
+ }else{box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);}
  const stand=(label)=>{box(1.37,1.24,.55,0,.8,.08,M.white,g);box(1.4,.075,.6,0,1.46,.08,M.metal,g);sign(label,L('Демонстрационная концепция','Concept exhibit','概念展品'),1.2,.64,0,1.02,-.21,Math.PI,g,null,'light');};
  const vehicle=()=>conceptCar(g,h,b);
  if(h<13&&earlyExhibits[h][b]){thematicExhibit(earlyExhibits[h][b],g,snap.products[b],b);}
@@ -557,7 +559,7 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  else if(exhibitFamilies[h]){thematicExhibit(exhibitFamilies[h][b],g,snap.products[b],b);}
  else if(theme===7||theme===11){for(const a of [-.5,.5]){box(.70,1.2,.7,a,.8,.17,M.white,g);box(.60,.54,.60,a,1.47,.17,M.glass,g);sphere(.19,a,1.45,.17,M.gold,g);}}
  else stand(snap.products[b]);
- const content=g.children.slice(2),holder=group(0,0,0,g);for(const item of content)holder.add(item);const slot={root:g,procedural:[holder],external:null};modelSlots.set(h+'-'+b,slot);const stored=localModels.get(h+'-'+b);const asset=verifiedExhibitAssets[h+'-'+b];if(asset)upgradeFurnishing(asset[0],holder,asset[1],asset[2],asset[3],.21);const pro={'0-0':'robot','1-1':'sedan','7-0':'excavator','7-2':'dozer','7-3':'roller'}[h+'-'+b];if(pro&&!stored)professionalUpgrade(pro,holder,1.85,2.1,2.55,.21);if(stored)loadLocalModel(h+'-'+b,stored);return g;
+ const content=g.children.slice(2),holder=group(0,0,0,g);for(const item of content)holder.add(item);const slot={root:g,procedural:[holder],external:null};modelSlots.set(h+'-'+b,slot);const stored=localModels.get(h+'-'+b);const asset=verifiedExhibitAssets[h+'-'+b];if(asset)upgradeFurnishing(asset[0],holder,asset[1],asset[2],asset[3],.21);const pro={'0-0':'robot','1-1':'sedan','7-0':'excavator','7-2':'dozer','7-3':'roller'}[h+'-'+b];if(hero){for(const item of holder.children)item.scale.multiplyScalar(1.55);}if(pro&&!stored)professionalUpgrade(pro,holder,hero?2.45:1.85,hero?1.85:2.1,hero?4.45:2.55,.21);if(stored)loadLocalModel(h+'-'+b,stored);return g;
 }
 function sectorDesign(snap){if(snap.hall<0)return;const g=snap.hallGroup,M=materials;
  const tones=[0x30414d,0xc3e1e2,0x849775,0x304e63,0x35446d,0x548276,0xb7a58d,0xa58c76,0x273b4d,0x7f969f,0x6a7192,0x836742];const accent=material(tones[g]||0x304e63,.48,.13);
@@ -609,6 +611,58 @@ function expoDisplayTexture(snap,b,page){
  c.fillStyle='#d2e0e6';c.font='21px Arial';c.fillText(L('Каталог · информация · запрос предложения','Catalogue · information · request quotation','目录 · 信息 · 询价'),68,h*.84);
  c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(11,11,w-22,h-22);
  },1024,384);
+}
+// Dedicated automotive showroom, based on the approved premium concept.
+function autoArchitecture(){
+ const M=materials;
+ const tex=canvasTexture((c,w,h)=>{const r=seeded(497);c.fillStyle='#24282e';c.fillRect(0,0,w,h);for(let i=0;i<13000;i++){c.fillStyle=r()>.5?'rgba(130,142,150,.035)':'rgba(0,0,0,.06)';c.fillRect(r()*w,r()*h,2+r()*13,1+r()*6);}for(let n=0;n<11;n++){let x=r()*w,y=r()*h;c.beginPath();c.moveTo(x,y);for(let j=0;j<15;j++){x+=r()*46-10;y+=r()*34-17;c.lineTo(x,y);}c.strokeStyle=n%3?'rgba(185,180,167,.18)':'rgba(219,192,145,.29)';c.lineWidth=.6+r()*1.5;c.stroke();}c.strokeStyle='#4b4c4e';c.lineWidth=2;c.strokeRect(0,0,w,h);},512,512);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(10,17);
+ const stone=material(0xffffff,.25,.13,{map:tex,envMapIntensity:1.05}),ceiling=material(0x171d24,.72,.10),wall=material(0x222b35,.57,.15);
+ box(15,.16,25,0,-.08,12.5,stone,world,false);box(15,.18,25,0,6.49,12.5,ceiling,world,false);
+ for(const side of [-1,1]){
+ // Architectural glazed bands above the digital displays, not transparent external scenery.
+ box(.18,6.4,25,side*7.58,3.2,12.5,wall);
+ for(let z=1.5;z<25;z+=3){box(.035,2.1,2.85,side*7.43,4.92,z,M.glass,world,false);box(.10,2.25,.075,side*7.35,4.92,z-1.47,M.metal,world,false);box(.08,.07,2.92,side*7.35,3.84,z,M.gold,world,false);}
+ box(.08,.05,24,side*2.35,.014,12.5,M.gold,world,false);box(.10,.07,24,side*6.4,6.22,12.5,M.light,world,false);
+ }
+ for(const z of [-.1,25.1])box(15,6.4,.20,0,3.2,z,wall);
+ for(let z=2;z<25;z+=4){box(14.8,.22,.15,0,6.12,z,M.black,world,false);box(10,.035,.045,0,5.98,z,M.light,world,false);}
+ polishedFloor(true);junctionShadows();
+ scene.add(new T.HemisphereLight(0xdce9fa,0x80694f,.75),new T.AmbientLight(0xffefd7,.12));
+ const key=new T.DirectionalLight(0xffedd5,1.35);key.position.set(-5,9,3);key.target.position.set(0,0,12);scene.add(key,key.target);key.castShadow=quality.value!=='low';key.shadow.mapSize.set(quality.value==='high'?2048:1024,quality.value==='high'?2048:1024);Object.assign(key.shadow.camera,{left:-10,right:10,top:15,bottom:-15,near:.5,far:36});key.shadow.normalBias=.035;key.shadow.bias=-.00015;key.shadow.radius=4;
+ const fill=new T.DirectionalLight(0xb8d9ff,.6);fill.position.set(7,6,18);scene.add(fill);
+}
+function autoBooth(snap,b){
+ const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*4.85,back=side*7.18,rot=side===-1?Math.PI/2:-Math.PI/2,g=group();
+ const fit=window.BergerExpoFitting?.get(snap.hall,b);
+ const bronze=material(0xa98b60,.32,.72),panel=material(0x0d2032,.4,.18),warm=material(0xd0bfa5,.86),bright=new T.MeshStandardMaterial({color:0xffe6bc,emissive:0xffcf8b,emissiveIntensity:2.6});
+ // Open bay: back wall only, no opaque side partitions or low booth roof.
+ box(.11,3.5,6.2,back,1.85,z,panel,g);
+ for(const dz of [-2.95,2.95])for(let n=0;n<5;n++)box(.085,3.6,.045,back-side*.10,1.85,z+dz+n*.075*(dz<0?1:-1),M.wood,g,false);
+ const slides=[0,1,2].map(page=>expoDisplayTexture(snap,b,page));
+ box(.09,1.92,5.3,back-side*.12,2.92,z,M.black,g);
+ const screen=mesh(new T.PlaneGeometry(5.15,1.78),new T.MeshBasicMaterial({map:slides[0],side:T.DoubleSide,color:new T.Color().setScalar(1.23)}),back-side*.18,2.92,z,g,false);screen.rotation.y=rot;screen.userData.target={type:'booth',id:b};hitTargets.push(screen);animated.push({type:'screen',object:screen,slides,phase:b});
+ for(const dy of [-.96,.96])box(.04,.04,5.33,back-side*.19,2.92+dy,z,M.blueLight,g,false);
+ for(const dz of [-2.65,2.65])box(.035,1.91,.045,back-side*.19,2.92,z+dz,M.blueLight,g,false);
+ // Suspended circular luminaires over each display.
+ for(const [radius,y] of [[2.10,5.0],[1.50,4.72]]){const ring=mesh(new T.TorusGeometry(radius,.038,8,64),bright,x,y,z,g,false);ring.rotation.x=Math.PI/2;for(const dx of [-radius*.7,radius*.7])pipe([x+dx,y,z],[x+dx,6.23,z],.009,M.metal,g);}
+ for(const dz of [-1.4,1.4]){const light=new T.SpotLight(0xffe7c8,52,10,.48,.6,1.65);light.position.set(side*3.1,4.7,z+dz);light.target.position.set(x,.85,z);g.add(light,light.target);}
+ displayModel(snap.hall,b,x,z,snap);
+ // Compact consultation desk moved away from the product sightline.
+ const cz=z-3.68,cx=side*4.1,counter=group(cx,0,cz,g);
+ box(.75,.92,1.10,0,.50,0,M.wood,counter);box(.81,.075,1.18,0,1.00,0,M.black,counter);box(.025,.055,1.12,-side*.39,.15,0,bright,counter,false);
+ for(let i=0;i<12;i++)box(.018,.73,.021,-side*.38,.55,-.49+i*.09,bronze,counter,false);
+ sign('BERGER GLOBAL',L('Консультант','Consultant','顾问'),.97,.28,-side*.40,.65,0,rot,counter,{type:'business',id:b});
+ box(.32,.025,.27,0,1.06,.14,M.metal,counter);box(.035,.22,.29,side*.11,1.17,.14,M.black,counter);
+ const p=person(side*4.94,cz,rot,g,0x263e50);animated.push({type:'person',object:p,base:rot});professionalUpgrade(b%2?'consultant':'executive',p,1.85,1.76,1,0,true);
+ // Angled information kiosk, independent of the product click surface.
+ const k=group(side*3.02,0,z+2.36,g);box(.28,.92,.44,0,.48,0,bronze,k);box(.46,.045,.58,0,.035,0,M.black,k);
+ sign(L('КАТАЛОГ','CATALOGUE','目录'),L('Запрос','Enquiry','咨询'),.47,.38,-side*.16,1.04,0,rot,k,{type:'business',id:b});
+ // Glass display of a generic wheel and brake disc, behind the exhibit.
+ const dx=side*6.82,dz=z-2.27;box(.46,.65,.82,dx,.325,dz,M.black,g);box(.44,1.03,.82,dx,1.18,dz,M.glass,g,false);
+ for(const [dy,r] of [[.98,.25],[1.47,.27]]){const rim=mesh(new T.TorusGeometry(r,.039,8,28),M.metal,dx-side*.05,dy,dz,g);rim.rotation.y=Math.PI/2;const hub=cyl(r*.57,r*.57,.045,dx,dy,dz,bronze,g,24);hub.rotation.z=Math.PI/2;}
+ // Open lounge at the rear edge rather than beside the vehicle.
+ const lounge=group(side*6.15,0,z+3.45,g);box(.67,.14,1.0,0,.29,0,bronze,lounge);box(.64,.22,.95,0,.45,0,warm,lounge);box(.14,.55,.95,side*.29,.67,0,warm,lounge);table(side*5.21,z+3.46,g);plant(side*6.8,z+3.8,g);
+ const target=box(3.2,1.75,4.65,x,.95,z,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);target.userData.target={type:'booth',id:b};hitTargets.push(target);
 }
 function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,front=side*2.73,back=side*7.13,g=group(0,0,0);
  const palette=[0x315e76,0x8b7352,0x426b65,0x43546c,0x536785,0x526d50,0x795948,0x604e74,0x35646c,0x7d6851,0x46647f,0x705568];const fit=window.BergerExpoFitting?.get(snap.hall,b);const accent=material(fit?([0x315e76,0x8d9ba4,0xb99c6b][fit.theme]||palette[0]):palette[(Math.max(0,snap.hallGroup)+b)%palette.length],.42,.16);contactShadow(side*5,z,4.0,5.3,g);
@@ -771,7 +825,7 @@ function outdoorPlaza(){
  sign(L('ГЛАВНЫЙ ВХОД','MAIN ENTRANCE','主入口'),L('Нажмите, чтобы войти','Tap to enter','点击进入'),4.1,.78,0,2.98,22.93,Math.PI,world,{type:'exteriorEntrance'});
  const entry=box(4.2,2.6,.08,0,1.3,22.91,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),world,false);entry.userData.target={type:'exteriorEntrance'};hitTargets.push(entry);
 }
-function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)booth(snap,b);sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
+function build(snap){transition=null;disposeScene();scene=new T.Scene();scene.background=new T.Color(0xdce6eb);scene.environment=quality.value==='high'&&studioEnvironment?studioEnvironment.texture:environment.texture;scene.fog=new T.Fog(0xdce6eb,25,55);world=new T.Group();scene.add(world);animated=[];hitTargets=[];if(exterior)outdoorPlaza();else {if(snap.hall===1)autoArchitecture();else{architecture(snap.hall===-1);cinematicArchitecture(snap.hall===-1);}if(snap.hall===-1)lobby(snap);else {sign(snap.title,'BERGER GLOBAL EXPO',7.4,1.5,0,3.55,24.94,Math.PI);for(let b=0;b<4;b++)(snap.hall===1?autoBooth:booth)(snap,b);if(snap.hall!==1)sectorDesign(snap);plant(-2.8,22.6);plant(2.8,22.6);pavilionVisitors();}}
  sceneKey=[snap.hall,snap.complex,snap.language,quality.value,exterior,window.BergerExpoFitting?.revision()||0].join('/');renderer.shadowMap.needsUpdate=true;applyRichMaterials();realisticAssets();
 }
 // Optional cinematic post-processing: high-quality profile, with direct WebGL fallback.
