@@ -28,6 +28,16 @@ function initMaterials(){
  stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.repeat.set(8,16);
  const wood=canvasTexture((c,w,h)=>{const r=seeded(12);c.fillStyle='#80614a';c.fillRect(0,0,w,h);for(let i=0;i<220;i++){c.beginPath();const x=r()*w;c.moveTo(x,0);c.bezierCurveTo(x+7,h*.3,x-12,h*.7,x,h);c.strokeStyle=r()>.5?'#9b795a66':'#513b2b55';c.lineWidth=.5+r()*2;c.stroke();}},256,512,true);wood.wrapS=wood.wrapT=T.RepeatWrapping;wood.repeat.set(3,1);
  materials={stone:material(0xffffff,.29,.12,{map:stone,envMapIntensity:.85}),navy:material(0x102b40,.38,.16),navy2:material(0x18394f,.48,.12),gold:material(0xc3a475,.25,.78),white:material(0xece9e2,.55,.04),grey:material(0x74818a,.5,.22),black:material(0x17232b,.4,.18),glass:new T.MeshPhysicalMaterial({color:0xbad7e4,roughness:.13,metalness:.1,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}),wood:material(0xffffff,.57,.03,{map:wood}),fabric:material(0x536d78,.9),green:material(0x3e7054,.9),light:new T.MeshStandardMaterial({color:0xfff0d7,emissive:0xffdcb0,emissiveIntensity:2.4,roughness:.45}),blueLight:new T.MeshStandardMaterial({color:0x9bd3f4,emissive:0x69c2ff,emissiveIntensity:1.6}),rubber:material(0x202527,.86),metal:material(0xb7c4c9,.26,.7)};
+ // Directional brushed metal, woven textile and timber grain maps, generated locally.
+ const surfaceMap=(w,h,seed,draw)=>{const tex=canvasTexture((c,W,H)=>draw(c,W,H,seeded(seed)),w,h,true);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.NoColorSpace;return tex;};
+ const brushed=surfaceMap(256,128,831,(c,w,h,r)=>{c.fillStyle='#b9b9b9';c.fillRect(0,0,w,h);for(let y=0;y<h;y++){const v=155+Math.floor(r()*75);c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(0,y,w,1);for(let x=0;x<w;x+=12){c.fillStyle='rgba(255,255,255,'+(r()*.12)+')';c.fillRect(x,y,8+r()*15,1);}}});
+ brushed.repeat.set(2,3);materials.metal.roughnessMap=brushed;materials.metal.roughness=.38;materials.gold.roughnessMap=brushed;materials.gold.roughness=.34;
+ const cloth=surfaceMap(128,128,624,(c,w,h,r)=>{c.fillStyle='#999999';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=4){c.fillStyle=y%8?'#b9b9b9':'#777777';c.fillRect(0,y,w,2);}for(let x=0;x<w;x+=4)for(let y=0;y<h;y+=4){const v=105+Math.floor(r()*75);c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(x,y+(x%8?0:2),2,2);}});
+ cloth.repeat.set(12,12);materials.fabric.bumpMap=cloth;materials.fabric.bumpScale=.009;materials.fabric.roughnessMap=cloth;
+ const grain=surfaceMap(256,512,932,(c,w,h,r)=>{c.fillStyle='#8c8c8c';c.fillRect(0,0,w,h);for(let i=0;i<180;i++){const x=r()*w,v=100+Math.floor(r()*75);c.strokeStyle='rgb('+v+','+v+','+v+')';c.lineWidth=.5+r()*1.8;c.beginPath();c.moveTo(x,0);c.bezierCurveTo(x+7,h*.3,x-12,h*.7,x,h);c.stroke();}});
+ grain.repeat.set(3,1);materials.wood.bumpMap=grain;materials.wood.bumpScale=.007;materials.wood.roughnessMap=grain;
+ // Thin glass uses environment reflections and a small clearcoat highlight.
+ materials.glass.clearcoat=.65;materials.glass.clearcoatRoughness=.15;materials.glass.envMapIntensity=1.15;
  // Subtle procedural normal detail for painted panels and brushed metal.
  const micro=canvasTexture((c,w,h)=>{const a=c.createImageData(w,h),r=seeded(281);for(let i=0;i<a.data.length;i+=4){a.data[i]=128+Math.round((r()-.5)*18);a.data[i+1]=128+Math.round((r()-.5)*18);a.data[i+2]=255;a.data[i+3]=255;}c.putImageData(a,0,0);},128,128,true);micro.colorSpace=T.NoColorSpace;micro.wrapS=micro.wrapT=T.RepeatWrapping;micro.repeat.set(3,3);
  for(const key of ['white','navy','metal','gold']){materials[key].normalMap=micro;materials[key].normalScale.set(.12,.12);materials[key].needsUpdate=true;}
@@ -63,6 +73,14 @@ function person(x,z,rot=0,parent=world,coat=0x46525c){
  box(.13,.25,.04,0,1.33,-.138,shirt,g);box(.035,.20,.045,0,1.29,-.16,materials.gold,g);
  cyl(.058,.065,.13,0,1.47,0,skin,g,12);const head=sphere(.122,0,1.63,0,skin,g);head.scale.set(.84,1.15,.88);
  const cap=sphere(.123,0,1.68,.016,hair,g);cap.scale.set(.87,.75,.91);
+ // Small facial and tailoring details only in the high-quality profile.
+ if(quality.value==='high'){
+  const eye=material(0x302a27,.68),lip=material(0x946a58,.83);
+  for(const a of [-1,1]){const e=sphere(.010,a*.041,1.642,-.092,eye,g);e.scale.set(1.35,.65,.6);const ear=sphere(.026,a*.102,1.625,.008,skin,g);ear.scale.set(.55,1,.65);}
+  const nose=sphere(.022,0,1.613,-.104,skin,g);nose.scale.set(.63,1.05,1);box(.036,.008,.009,0,1.583,-.098,lip,g);
+  const lapel=material(coat,.77);for(const a of [-1,1]){const p=box(.049,.22,.025,a*.09,1.34,-.143,lapel,g);p.rotation.z=a*.30;}box(.085,.045,.009,-.14,1.30,-.143,shirt,g);
+ }
+
  const arms=[],legs=[];
  for(const a of [-1,1]){const arm=group(a*.215,1.38,0,g);pipe([0,0,0],[a*.035,-.27,0],.065,suit,arm);pipe([a*.035,-.27,0],[a*.052,-.49,-.035],.052,suit,arm);sphere(.046,a*.052,-.51,-.035,skin,arm);arms.push(arm);
  const leg=group(a*.105,.9,0,g);pipe([0,0,0],[0,-.40,0],.077,suit,leg);pipe([0,-.40,0],[0,-.78,0],.057,suit,leg);box(.13,.10,.25,0,-.83,-.06,materials.black,leg);legs.push(leg);}
