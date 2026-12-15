@@ -10,3 +10,6 @@
 8. SEO: dynamic page metadata, sitemap already exists, mobile tests. Dynamic rendering is not equivalent to server-rendered SEO; crawler verification and measured performance remain.
 
 No paid services provisioned. Do not claim a public deployment from a repository commit or a synthetic test. 
+
+## Prepared intake module (disabled)
+`enquiry_lib.php` and `enquiry_public.php` must stay private; a reviewed `/enquiry.php` wrapper may require the latter only after setting private state and explicit `BERGER_ENQUIRY_ENABLE=1`, verified operator, published same-domain policy URL/version, and random 32-byte HMAC secret. The endpoint stores minimal company/email/topic/message and consent version, uses origin/content-type/size checks, bounded HMAC-IP/global hourly limits, duplicate request IDs, private SQLite, and admin-only view/state/delete via existing CSRF. 90-day deletion occurs on new submissions and admin visits; scheduled daily purge and backup retention review still needed. No CAPTCHA, mail notifications, personal data export, legal policy or independent security audit yet. Direct intake UI hidden until endpoint reports available. Tests use synthetic data. Do not deploy or enable using this document alone.

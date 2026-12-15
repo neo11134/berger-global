@@ -95,3 +95,6 @@ jobs:
           BERGER_EXPO_CONTROL_TEST=1 php backend/account.php expo-control-test
           BERGER_MEDIA_EDITORIAL_TEST=1 php backend/account.php media-editorial-test
           php -l backend/media_public.php
+          php -l backend/enquiry_lib.php
+          php -l backend/enquiry_public.php
+          php backend/test_enquiry.php
