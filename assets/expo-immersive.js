@@ -278,9 +278,13 @@ function robotDemonstrator(g){
  cyl(.37,.40,.16,0,.08,0,M.black,base);
  const shoulder=group(0,.16,0,base);
  sphere(.18,0,0,0,M.metal,shoulder);
+ for(const side of [-1,1]){const cap=cyl(.145,.145,.06,side*.16,0,0,paint,shoulder,24);cap.rotation.z=Math.PI/2;const screw=cyl(.048,.048,.025,side*.2,0,0,M.black,shoulder,16);screw.rotation.z=Math.PI/2;}
+ pipe([.10,.10,.03],[.17,.35,.08],.022,M.black,shoulder);pipe([.17,.35,.08],[.13,.63,.03],.022,M.black,shoulder);
  pipe([0,0,0],[0,.72,0],.13,paint,shoulder);
  const elbow=group(0,.72,0,shoulder);
  sphere(.17,0,0,0,M.metal,elbow);
+ for(const side of [-1,1]){const cap=cyl(.132,.132,.055,side*.145,0,0,paint,elbow,24);cap.rotation.z=Math.PI/2;}
+ pipe([.11,.07,.02],[.13,.28,-.04],.018,M.black,elbow);pipe([.13,.28,-.04],[.09,.48,-.19],.018,M.black,elbow);
  pipe([0,0,0],[0,.55,-.24],.105,paint,elbow);
  const wrist=group(0,.55,-.24,elbow);
  sphere(.105,0,0,0,M.metal,wrist);
@@ -320,6 +324,14 @@ function conceptCar(g,h,b){
  const root=group(0,0,0,g);
  const profile=new T.Shape();profile.moveTo(-1.16,.43);profile.quadraticCurveTo(-1.23,.57,-1.15,.69);profile.lineTo(-.92,.80);profile.lineTo(-.50,.79);profile.lineTo(.65,.79);profile.lineTo(.92,.83);profile.quadraticCurveTo(1.13,.83,1.18,.67);profile.lineTo(1.18,.43);profile.closePath();
  const body=mesh(new T.ExtrudeGeometry(profile,{depth:1.26,bevelEnabled:true,bevelSize:.065,bevelThickness:.045,bevelSegments:3,steps:1,curveSegments:12}),paint,.63,0,0,root);body.rotation.y=-Math.PI/2;
+ // Hood highlights, bumper trim and subtle panel joints.
+ for(const side of [-1,1]){
+ const crease=box(.012,.012,.63,side*.39,.812,-.82,M.grey,root,false);crease.rotation.y=side*.09;
+ box(.035,.065,1.99,side*.648,.445,0,M.black,root,false);
+ box(.013,.025,.34,side*.655,.70,.99,M.metal,root,false);
+ }
+ box(.95,.045,.045,0,.465,-1.235,M.grey,root,false);
+ box(.98,.045,.045,0,.448,1.235,M.grey,root,false);
  // Roof, pillars and glazing leave the side openings clear for the doors.
  box(1.16,.07,.87,0,1.23,.15,paint,root);
  for(const side of [-1,1]){pipe([side*.62,.78,-.47],[side*.54,1.22,-.28],.035,paint,root);pipe([side*.62,.78,.85],[side*.54,1.22,.58],.038,paint,root);}
@@ -340,6 +352,9 @@ function conceptCar(g,h,b){
   for(const z of [-.77,.76]){
    const wheel=cyl(.29,.29,.19,side*.71,.43,z,rubber,root,32);wheel.rotation.z=Math.PI/2;
    const hub=cyl(.195,.195,.20,side*.72,.43,z,M.metal,root,24);hub.rotation.z=Math.PI/2;
+ const brake=cyl(.125,.125,.014,side*.832,.43,z,M.grey,root,24);brake.rotation.z=Math.PI/2;
+ const cap=cyl(.054,.054,.024,side*.849,.43,z,M.metal,root,16);cap.rotation.z=Math.PI/2;
+ for(let j=0;j<5;j++){const a=j*Math.PI*2/5;const bolt=cyl(.012,.012,.015,side*.852,.43+Math.cos(a)*.078,z+Math.sin(a)*.078,M.black,root,8);bolt.rotation.z=Math.PI/2;}
    for(let i=0;i<8;i++){const a=i*Math.PI/4;pipe([side*.826,.43,z],[side*.826,.43+Math.cos(a)*.17,z+Math.sin(a)*.17],.013,M.black,root);}
    const ring=mesh(new T.TorusGeometry(.24,.012,8,32),M.grey,side*.81,.43,z,root,false);ring.rotation.y=Math.PI/2;
   }
@@ -348,6 +363,30 @@ function conceptCar(g,h,b){
  box(.69,.13,.035,0,.53,-1.22,M.black,root);for(let i=0;i<6;i++)box(.62,.008,.036,0,.485+i*.018,-1.244,M.metal,root,false);
  box(.42,.12,.026,0,.51,1.23,M.black,root);
  carDemos.set(h+'-'+b,{root,doors,lights,rear,lit:true,open:false});
+}
+// Generic dental treatment unit; concept geometry, not a medical-device specification.
+function dentalDemonstrator(g){
+ const M=materials,pad=material(0x244352,.64,.03),shell=material(0xe4e9e9,.31,.05);
+ const base=box(.94,.11,1.45,0,.28,.05,shell,g);
+ cyl(.26,.35,.44,0,.52,.06,M.metal,g);
+ const seat=sphere(.40,0,.80,.02,pad,g);seat.scale.set(.93,.24,1.40);
+ const foot=sphere(.39,0,.74,-.54,pad,g);foot.scale.set(.85,.21,1.20);foot.rotation.x=.12;
+ const back=group(0,.82,.39,g);back.rotation.x=-.57;
+ const cushion=sphere(.38,0,.29,0,pad,back);cushion.scale.set(.96,1.37,.28);
+ box(.28,.10,.09,0,.73,.01,M.metal,back);
+ const head=sphere(.19,0,.82,-.025,pad,back);head.scale.set(1,.75,.49);
+ for(const side of [-1,1]){pipe([side*.36,.76,.19],[side*.48,1.0,.07],.036,M.metal,g);box(.105,.075,.39,side*.48,1.03,-.08,pad,g);}
+ box(.40,.66,.45,-.66,.61,.58,shell,g);cyl(.20,.15,.07,-.66,1.00,.55,M.white,g);
+ cyl(.10,.10,.025,-.66,1.045,.55,M.metal,g);
+ pipe([-.72,.84,.74],[-.72,1.96,.74],.042,M.metal,g);
+ pipe([-.72,1.96,.74],[.20,2.04,.42],.037,M.metal,g);
+ pipe([.20,2.04,.42],[.25,1.91,.16],.029,M.metal,g);
+ const lamp=sphere(.24,.25,1.88,.16,shell,g);lamp.scale.set(1.2,.26,.72);
+ const glow=sphere(.21,.25,1.845,.16,M.light,g);glow.scale.set(1.15,.10,.65);
+ pipe([-.68,1.13,.38],[-.60,1.29,-.25],.035,M.metal,g);
+ box(.55,.07,.40,-.44,1.30,-.31,shell,g);box(.26,.035,.16,-.44,1.35,-.32,M.navy2,g);
+ for(let i=0;i<4;i++){const x=-.66+i*.12;pipe([x,1.26,-.46],[x,1.14,-.50],.020,M.metal,g);pipe([x,1.14,-.50],[x,1.02,-.40],.010,M.rubber,g);}
+ box(.24,.035,.19,.52,.37,-.75,M.black,g);
 }
 function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const theme=snap.hallGroup;
  box(2.05,.17,2.85,0,.08,0,M.navy,g);box(2.06,.025,2.86,0,.18,0,M.gold,g);
@@ -361,7 +400,7 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  else if(h===7){for(const a of [-.55,.55]){box(.40,.34,1.96,a,.43,0,M.rubber,g);for(let z=-.87;z<1;z+=.16)box(.42,.06,.05,a,.62,z,M.metal,g);}box(1.31,.45,1.48,0,.85,.12,M.gold,g);box(.58,.68,.67,.29,1.4,.31,M.glass,g);const points=[[0,1.05,-.10],[-.2,2.12,-.44],[-.2,1.25,-1.02]];for(let i=0;i<2;i++)pipe(points[i],points[i+1],.105,M.gold,g);box(.51,.28,.40,-.2,1.09,-1.17,M.metal,g);}
  else if(h===1||(h===50&&b===0)||(h===65&&b===0)){vehicle(false);}
  else if(h===2){sofa(0,.1,Math.PI,g);table(0,-.8,g);}
- else if(h===3&&b===0){cyl(.42,.45,.5,0,.43,0,M.metal,g);box(.78,.20,1.45,0,.79,0,M.navy2,g);const back=box(.78,.68,.18,0,1.03,.61,M.navy2,g);back.rotation.x=.45;box(.46,.20,.25,0,1.35,.88,M.navy2,g);pipe([-.7,.23,.7],[-.7,2.1,.7],.043,M.metal,g);pipe([-.7,2.1,.7],[.15,2.1,.12],.04,M.metal,g);box(.42,.10,.26,.15,2.07,.12,M.light,g);}
+ else if(h===3&&b===0){dentalDemonstrator(g);}
  else if(h===4){box(1.6,1.13,2.15,0,.76,0,M.white,g);box(1.66,.08,2.22,0,1.38,0,M.navy,g);box(.015,.6,1.45,.81,.94,-.06,M.glass,g);box(.55,.89,.02,-.35,.72,-1.085,M.wood,g);}
  else if(h===10){const shape=new T.Shape();shape.moveTo(-.72,.99);shape.lineTo(-.72,-.44);shape.quadraticCurveTo(-.64,-1.12,0,-1.48);shape.quadraticCurveTo(.64,-1.12,.72,-.44);shape.lineTo(.72,.99);shape.closePath();const hull=mesh(new T.ExtrudeGeometry(shape,{depth:.30,bevelEnabled:true,bevelSize:.06,bevelThickness:.05,bevelSegments:2,steps:1}),M.navy,0,.45,0,g);hull.rotation.x=-Math.PI/2;box(1.20,.25,1.40,0,.78,.24,M.white,g);box(.99,.33,.84,0,1.10,.32,M.glass,g);box(1.04,.07,.87,0,1.31,.32,M.white,g);for(const a of [-.59,.59])pipe([a,.93,-.62],[a,.93,.91],.018,M.metal,g);}
  else if(h===11&&b===2){for(const x of [-.45,.45]){const panel=box(.78,.05,1.82,x,.92,0,M.navy2,g);panel.rotation.x=-.30;for(let j=0;j<5;j++){const line=box(.78,.015,.012,x,.95+j*.1,-.82+j*.32,M.metal,g);line.rotation.x=-.30;}}}
