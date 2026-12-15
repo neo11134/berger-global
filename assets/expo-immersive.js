@@ -233,7 +233,16 @@ case 'crane':B(1.45,.17,1.83,0,.33,0,M.black);P([0,.43,.38],[0,2.15,.38],.085,to
 case 'harvester':case 'seeder':case 'bulldozer':case 'roller':{B(1.24,.42,1.65,0,.63,.1,tone);B(.70,.56,.67,0,1.13,.37,M.glass);for(const x of [-.58,.58])for(const z of [-.56,.60]){const wheel=C(.24,.24,.20,x,.42,z,M.rubber);wheel.rotation.z=Math.PI/2;}if(kind==='roller'){const r=C(.36,.36,1.54,0,.51,-1.0,M.metal);r.rotation.z=Math.PI/2;}else if(kind==='bulldozer'){B(1.56,.44,.16,0,.56,-1.02,M.gold);}else{B(1.57,.14,.42,0,.55,-1.01,M.gold);for(let i=0;i<7;i++)B(.055,.20,.32,(i-3)*.22,.47,-1.15,M.metal);}}break;
 case 'screen':counter();display();break;
 case 'desk':counter();display();B(.55,.025,.22,0,1.025,-.28,M.black);B(.13,.05,.22,.46,1.04,-.23,M.grey);break;
-case 'lab':counter();for(const x of [-.50,.50]){C(.15,.16,.38,x,1.18,.12,M.glass);C(.16,.16,.05,x,1.39,.12,M.metal);}P([0,1.02,.15],[0,1.75,.15],.045);P([0,1.75,.15],[.28,1.75,-.1],.035);C(.08,.08,.23,.28,1.63,-.1,M.black);B(.34,.08,.38,.28,1.06,-.1,tone);break;
+case 'lab':{
+ counter();const liquid=new T.MeshPhysicalMaterial({color:0x75b4b1,roughness:.22,transparent:true,opacity:.65,depthWrite:false});
+ for(const x of [-.55,.55]){C(.15,.16,.38,x,1.18,.20,M.glass);C(.135,.145,.19,x,1.085,.20,liquid);C(.16,.16,.05,x,1.39,.20,M.metal);B(.14,.085,.014,x,1.22,.045,M.white);}
+ B(.43,.075,.49,0,1.05,-.10,M.white);P([-.13,1.08,.08],[-.13,1.65,.08],.075,M.white);P([-.13,1.65,.08],[.10,1.70,-.06],.067,M.white);
+ const tube=C(.067,.067,.25,.13,1.67,-.10,M.black);tube.rotation.x=-.26;
+ C(.11,.11,.07,.10,1.53,-.10,M.metal);for(let j=0;j<3;j++)C(.027,.027,.12,.02+j*.077,1.445,-.10,M.metal);
+ B(.34,.045,.25,.10,1.32,-.10,M.black);B(.19,.012,.065,.10,1.35,-.10,M.glass);
+ for(const side of [-1,1]){const knob=C(.058,.058,.045,side*.18-.05,1.33,.06,M.grey);knob.rotation.z=Math.PI/2;}
+ B(.28,.11,.19,.52,1.07,-.30,M.white);for(let i=0;i<4;i++){C(.023,.023,.14,.42+i*.065,1.19,-.30,M.glass);C(.022,.022,.03,.42+i*.065,1.27,-.30,tone);}
+ break;}
 case 'bottles':counter();bottles();break;
 case 'samples':counter();for(let i=0;i<6;i++)B(.32,.08+i*.045,.34,(i%3-1)*.43,1.02+( .08+i*.045)/2,Math.floor(i/3)*.49-.24,i%2?tone:M.gold);break;
 case 'boxes':case 'containers':for(let i=0;i<5;i++){let x=i%2?.42:-.42,z=Math.floor(i/2)*.73-.75;B(.70,.56,.64,x,.49,z,i%2?M.wood:tone);B(.05,.56,.65,x,.49,z,M.white);B(.70,.05,.65,x,.79,z,M.gold);}break;
@@ -242,7 +251,11 @@ case 'press':case 'lathe':B(1.6,.48,1.55,0,.48,0,tone);for(const x of [-.67,.67]
 case 'metal':for(let i=0;i<5;i++){const z=-.9+i*.42;const r=C(.16,.16,1.55,0,.43,z,M.metal);r.rotation.z=Math.PI/2;}B(1.55,.16,1.5,0,.73,0,tone);break;
 case 'motor':B(1.42,.19,1.25,0,.31,0,M.black);{const body=C(.39,.39,1.05,0,.89,0,tone);body.rotation.z=Math.PI/2;for(let i=0;i<7;i++){const ring=C(.43,.43,.045,-.48+i*.16,.89,0,M.metal);ring.rotation.z=Math.PI/2;}const shaft=C(.11,.11,.44,.74,.89,0,M.metal);shaft.rotation.z=Math.PI/2;}break;
 case 'rack':case 'cabinet':case 'charger':B(1.27,1.65,.66,0,1.03,0,M.black);for(let i=0;i<6;i++){B(1.15,.20,.035,0,.38+i*.26,-.35,tone);for(const x of [-.42,.42])B(.055,.045,.02,x,.38+i*.26,-.37,M.blueLight);}break;
-case 'electronics':case 'sensor':counter();for(let i=0;i<3;i++){B(.42,.13,.56,(i-1)*.49,1.08,0,M.black);B(.36,.012,.43,(i-1)*.49,1.15,0,tone);for(let j=0;j<4;j++)B(.25,.023,.023,(i-1)*.49,1.17,-.16+j*.10,M.gold);}break;
+case 'electronics':case 'sensor':counter();for(let i=0;i<3;i++){const x=(i-1)*.49;B(.42,.13,.56,x,1.08,0,M.black);B(.36,.012,.43,x,1.15,0,M.green);B(.15,.035,.15,x,1.18,0,M.black);
+ for(let j=0;j<6;j++){for(const side of [-1,1])B(.045,.009,.012,x+side*.095,1.165,-.062+j*.025,M.gold);B(.015,.006,.10,x-.13+j*.05,1.16,.13,M.gold);}
+ for(const a of [-1,1]){B(.055,.032,.075,x+a*.12,1.18,-.12,M.black);C(.023,.023,.055,x+a*.12,1.185,.08,M.metal);}
+ B(.105,.045,.055,x,1.185,-.19,M.metal);B(.025,.025,.025,x+.14,1.183,.17,M.blueLight);
+ }break;
 case 'antenna':case 'lamp':P([0,.22,0],[0,2.1,0],.07);for(const a of [-1,1]){P([0,1.9,0],[a*.62,1.9,0],.04);B(.46,.13,.32,a*.62,1.9,0,kind==='lamp'?M.light:tone);}break;
 case 'water':B(1.6,.22,1.6,0,.33,0,M.metal);for(const x of [-.47,.47]){C(.32,.32,1.15,x,1.02,0,M.glass);C(.34,.34,.08,x,1.64,0,M.metal);C(.34,.34,.08,x,.43,0,M.metal);}P([-.47,1.69,0],[-.47,1.91,0],.045);P([-.47,1.91,0],[.47,1.91,0],.045);P([.47,1.91,0],[.47,1.69,0],.045);break;
 case 'greenhouse':B(1.68,.17,2.0,0,.29,0,M.wood);for(const x of [-.8,.8])for(const z of [-.93,.93])P([x,.38,z],[x,1.32,z],.035);for(const z of [-.93,.93]){P([-.8,1.32,z],[0,1.82,z],.035);P([0,1.82,z],[.8,1.32,z],.035);}P([0,1.82,-.93],[0,1.82,.93],.035);for(const x of [-.48,0,.48])for(const z of [-.60,0,.60]){const leaf=S(.17,x,.61,z,M.green);leaf.scale.set(1,1.3,1);}break;
@@ -440,7 +453,20 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  else if(h===0&&b===0){robotDemonstrator(g);}
  else if(h===0&&b===1){agvDemonstrator(g);}
  else if(h===8||h===9){const train=h===8;box(1.38,.18,2.55,0,.40,0,M.black,g);box(1.42,.91,2.48,0,.94,0,M.white,g);box(1.43,.09,2.35,0,1.44,.02,M.navy,g);for(const side of [-1,1]){for(let j=0;j<4;j++)box(.025,.38,.43,side*.72,1.12,-.87+j*.56,M.navy2,g);box(.03,.13,2.35,side*.73,.66,0,M.gold,g);}box(1.22,.39,.025,0,1.14,-1.25,M.navy2,g);for(const a of [-1,1]){box(.19,.10,.03,a*.46,.61,-1.27,M.blueLight,g);for(const zz of [-.85,.85]){const wheel=cyl(train?.19:.25,train?.19:.25,.18,a*.68,.40,zz,M.rubber,g,24);wheel.rotation.z=Math.PI/2;}}if(train){for(const x of [-.51,.51])box(.09,.07,2.75,x,.24,0,M.metal,g);for(let z=-1.25;z<=1.25;z+=.32)box(1.35,.04,.08,0,.22,z,M.wood,g);}}
- else if(h===6){box(.95,.50,1.9,0,.76,0,M.green,g);box(.83,.78,.85,0,1.35,.48,M.glass,g);box(1,.08,.91,0,1.78,.48,M.green,g);for(const side of [-1,1])for(const z of [-.65,.67]){const r=z>0?.49:.32;const w=cyl(r,r,.31,side*.58,r+.21,z,M.rubber,g,28);w.rotation.z=Math.PI/2;const hub=cyl(r*.47,r*.47,.33,side*.58,r+.21,z,M.gold,g);hub.rotation.z=Math.PI/2;}}
+ else if(h===6){
+ box(.95,.50,1.9,0,.76,0,M.green,g);box(.83,.78,.85,0,1.35,.48,M.glass,g);box(1,.08,.91,0,1.78,.48,M.green,g);
+ for(const x of [-.42,.42])for(const z of [.06,.90])box(.045,.77,.045,x,1.37,z,M.green,g);
+ box(.84,.34,.025,0,.80,-.965,M.black,g);
+ for(let i=0;i<8;i++)box(.74,.012,.02,0,.66+i*.038,-.985,M.metal,g,false);
+ box(.27,.19,.30,0,1.15,.62,M.black,g);box(.26,.26,.055,0,1.31,.75,M.black,g);
+ pipe([.22,.98,-.49],[.22,1.69,-.49],.036,M.metal,g);
+ for(const side of [-1,1]){
+ box(.16,.07,.65,side*.51,.97,.56,M.green,g);box(.19,.05,.22,side*.55,.68,.19,M.metal,g);
+ box(.18,.085,.025,side*.30,.99,-.93,M.light,g,false);
+ for(const z of [-.65,.67]){const r=z>0?.49:.32;const w=cyl(r,r,.31,side*.58,r+.21,z,M.rubber,g,28);w.rotation.z=Math.PI/2;const hub=cyl(r*.47,r*.47,.33,side*.58,r+.21,z,M.gold,g);hub.rotation.z=Math.PI/2;
+ for(let j=0;j<18;j++){const a=j*Math.PI/9;const tread=box(.32,.048,.095,side*.58,r+.21+Math.cos(a)*r,z+Math.sin(a)*r,M.rubber,g);tread.rotation.x=a;}
+ }}
+ }
  else if(h===7){for(const a of [-.55,.55]){box(.40,.34,1.96,a,.43,0,M.rubber,g);for(let z=-.87;z<1;z+=.16)box(.42,.06,.05,a,.62,z,M.metal,g);}box(1.31,.45,1.48,0,.85,.12,M.gold,g);box(.58,.68,.67,.29,1.4,.31,M.glass,g);box(.65,.07,.74,.29,1.78,.31,M.gold,g);
  for(const x of [.0,.58])for(const z of [-.01,.63])box(.035,.64,.035,x,1.43,z,M.metal,g);
  for(const side of [-1,1]){for(const z of [-.64,0,.64]){const hub=cyl(.125,.125,.035,side*.77,.43,z,M.metal,g,16);hub.rotation.z=Math.PI/2;}box(.015,.21,.53,side*.67,.91,.17,M.black,g,false);}
@@ -450,8 +476,20 @@ function displayModel(h,b,x,z,snap){const M=materials,g=group(x,.13,z);const the
  else if(h===3&&b===0){dentalDemonstrator(g);}
  else if(h===4){modularBuilding(g);}
  else if(h===10){const shape=new T.Shape();shape.moveTo(-.72,.99);shape.lineTo(-.72,-.44);shape.quadraticCurveTo(-.64,-1.12,0,-1.48);shape.quadraticCurveTo(.64,-1.12,.72,-.44);shape.lineTo(.72,.99);shape.closePath();const hull=mesh(new T.ExtrudeGeometry(shape,{depth:.30,bevelEnabled:true,bevelSize:.06,bevelThickness:.05,bevelSegments:2,steps:1}),M.navy,0,.45,0,g);hull.rotation.x=-Math.PI/2;box(1.20,.25,1.40,0,.78,.24,M.white,g);box(.99,.33,.84,0,1.10,.32,M.glass,g);box(1.04,.07,.87,0,1.31,.32,M.white,g);for(const a of [-.59,.59])pipe([a,.93,-.62],[a,.93,.91],.018,M.metal,g);}
- else if(h===11&&b===2){for(const x of [-.45,.45]){const panel=box(.78,.05,1.82,x,.92,0,M.navy2,g);panel.rotation.x=-.30;for(let j=0;j<5;j++){const line=box(.78,.015,.012,x,.95+j*.1,-.82+j*.32,M.metal,g);line.rotation.x=-.30;}}}
- else if(h===11&&b===3){pipe([0,.2,0],[0,2.0,0],.06,M.white,g);const rotor=group(0,2,0,g);sphere(.15,0,0,0,M.white,rotor);for(let i=0;i<3;i++){let a=i*Math.PI*2/3;pipe([0,0,0],[Math.sin(a)*.85,Math.cos(a)*.85,0],.055,M.white,rotor);}animated.push({type:'rotor',object:rotor});}
+ else if(h===11&&b===2){for(const x of [-.45,.45]){
+ const p=group(x,.92,0,g);p.rotation.x=-.30;
+ box(.79,.06,1.82,0,0,0,M.metal,p);box(.73,.018,1.75,0,.039,0,M.black,p);
+ for(let i=0;i<4;i++)for(let j=0;j<9;j++){const cell=box(.169,.009,.181,-.265+i*.176,.052,-.79+j*.195,M.navy2,p,false);for(let k=0;k<2;k++)box(.002,.003,.17,cell.position.x-.035+k*.07,.058,cell.position.z,M.grey,p,false);}
+ for(const a of [-1,1])pipe([x+a*.28,.23,.56],[x+a*.28,.75,.56],.03,M.metal,g);
+ }}
+ else if(h===11&&b===3){
+ cyl(.13,.25,.13,0,.26,0,M.metal,g);cyl(.055,.095,1.73,0,1.16,0,M.white,g,24);
+ const nacelle=sphere(.18,0,2.03,.04,M.white,g);nacelle.scale.set(.70,.65,1.6);
+ const rotor=group(0,2.03,-.21,g);sphere(.105,0,0,0,M.white,rotor);
+ const blade=new T.Shape();blade.moveTo(-.035,.10);blade.quadraticCurveTo(-.095,.26,-.063,.50);blade.quadraticCurveTo(-.015,.76,.01,.86);blade.quadraticCurveTo(.045,.59,.06,.33);blade.lineTo(.035,.10);blade.closePath();
+ for(let i=0;i<3;i++){const bladeGroup=group(0,0,0,rotor);bladeGroup.rotation.z=i*Math.PI*2/3;mesh(new T.ExtrudeGeometry(blade,{depth:.014,bevelEnabled:true,bevelSize:.008,bevelThickness:.004,bevelSegments:2,steps:1,curveSegments:8}),M.white,0,0,-.007,bladeGroup);}
+ animated.push({type:'rotor',object:rotor});
+ }
  else if(h===12||h===0){box(1.35,.82,2.35,0,.65,0,M.metal,g);for(let zz=-.95;zz<1;zz+=.23){let r=cyl(.065,.065,1.24,0,1.11,zz,M.black,g);r.rotation.z=Math.PI/2;}box(.7,.5,.6,0,1.36,-.62,M.gold,g);}
  else if(exhibitFamilies[h]){thematicExhibit(exhibitFamilies[h][b],g,snap.products[b],b);}
  else if(theme===7||theme===11){for(const a of [-.5,.5]){box(.70,1.2,.7,a,.8,.17,M.white,g);box(.60,.54,.60,a,1.47,.17,M.glass,g);sphere(.19,a,1.45,.17,M.gold,g);}}
