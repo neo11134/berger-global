@@ -88,7 +88,7 @@ await page.locator('#marketCompareClear').click();
 await page.locator('#marketOnly').uncheck();
 await page.locator('#marketHall').selectOption('-1');
 
-assert.equal(await page.locator('#liveAgenda button').count(),6);
+assert.equal(await page.locator('#liveAgenda button').count(),await page.evaluate(()=>liveAgendaData.length));
 await page.locator('#liveFilter').selectOption('3');
 assert.equal(await page.locator('#liveAgenda button').count(),1);
 await page.locator('[data-live-mode="2"]').click();
