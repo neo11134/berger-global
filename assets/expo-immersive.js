@@ -400,12 +400,31 @@ function booth(snap,b){const M=materials,side=b%2===0?-1:1,z=b<2?7:17,x=side*5,f
 }
 function lobby(snap){const M=materials;
  const entries=snap.entries;const rows=Math.ceil(entries.length/2),step=Math.min(5,19/Math.max(1,rows));
- entries.forEach((entry,j)=>{const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,x=side*5.72,w=Math.min(3.3,step*.86),rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0);box(.12,3.5,w,x,1.75,z,M.navy,g);for(const dz of [-w/2,w/2])box(.34,3.7,.16,x-side*.1,1.85,z+dz,M.gold,g);box(.30,.20,w+.2,x-side*.08,3.65,z,M.gold,g);box(.06,.08,w,x-side*.25,3.35,z,M.light,g,false);sign(entry.name,(snap.grand?L('Комплекс ','Complex ','展区 '):L('Павильон ','Pavilion ','展馆 '))+String(entry.id+1).padStart(2,'0'),w-.13,1.20,x-side*.13,2.64,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id});const enter=sign(L('ВОЙТИ','ENTER','进入'),'BERGER GLOBAL EXPO',w-.32,.58,x-side*.14,1.04,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id},'light');const doors=[-1,1].map(a=>{const panel=box(.055,1.88,w*.43,x-side*.17,1.01,z+a*w*.22,M.glass,g,false);return {panel,start:panel.position.z,direction:a,distance:w*.49};});for(const hit of hitTargets){if(hit.userData.target?.id===entry.id&&hit.userData.target?.type===(snap.grand?'complex':'portal'))hit.userData.doors=doors;}enter.position.x-=side*.05;});
+ if(snap.grand){
+ // The main atrium is a directory of reception desks, never an exhibition hall.
+ entries.forEach((entry,j)=>{
+ const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0),w=Math.min(2.90,step*.86),back=side*7.26,desk=side*4.85;
+ const target={type:'complex',id:entry.id};
+ // Flush wall panels rather than freestanding pavilion walls or door frames.
+ box(.10,2.50,w,back,2.23,z,M.navy,g,false);
+ box(.11,.055,w,back-side*.035,3.52,z,M.gold,g,false);
+ box(.055,.055,w-.12,back-side*.12,3.40,z,M.light,g,false);
+ sign(entry.name,L('Раздел ','Section ','展区 ')+String(entry.id+1).padStart(2,'0'),w-.14,1.42,back-side*.075,2.66,z,rot,g,target);
+ // Open reception desk: white stone top, walnut front and subtle lighting.
+ box(.86,1.02,w-.32,desk,.55,z,M.wood,g);
+ box(.96,.075,w-.20,desk,1.10,z,M.white,g);
+ box(.025,.055,w-.44,desk-side*.447,.22,z,M.light,g,false);
+ sign(L('ВЫБРАТЬ РАЗДЕЛ','SELECT SECTION','选择展区'),String(entry.id+1).padStart(2,'0'),w-.46,.48,desk-side*.448,.73,z,rot,g,target,'light');
+ const click=box(.10,1.02,w-.22,desk-side*.47,.55,z,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),g,false);click.userData.target=target;hitTargets.push(click);
+ const staff=person(side*5.65,z,rot,g,0x263e50);staff.scale.setScalar(.95);animated.push({type:'person',object:staff,base:rot});
+ box(.32,.23,.47,desk,1.25,z+.51,M.black,g);
+ });
+ }else entries.forEach((entry,j)=>{const side=j%2===0?-1:1,z=2.4+Math.floor(j/2)*step,x=side*5.72,w=Math.min(3.3,step*.86),rot=side===-1?Math.PI/2:-Math.PI/2,g=group(0,0,0);box(.12,3.5,w,x,1.75,z,M.navy,g);for(const dz of [-w/2,w/2])box(.34,3.7,.16,x-side*.1,1.85,z+dz,M.gold,g);box(.30,.20,w+.2,x-side*.08,3.65,z,M.gold,g);box(.06,.08,w,x-side*.25,3.35,z,M.light,g,false);sign(entry.name,(snap.grand?L('Комплекс ','Complex ','展区 '):L('Павильон ','Pavilion ','展馆 '))+String(entry.id+1).padStart(2,'0'),w-.13,1.20,x-side*.13,2.64,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id});const enter=sign(L('ВОЙТИ','ENTER','进入'),'BERGER GLOBAL EXPO',w-.32,.58,x-side*.14,1.04,z,rot,g,{type:snap.grand?'complex':'portal',id:entry.id},'light');const doors=[-1,1].map(a=>{const panel=box(.055,1.88,w*.43,x-side*.17,1.01,z+a*w*.22,M.glass,g,false);return {panel,start:panel.position.z,direction:a,distance:w*.49};});for(const hit of hitTargets){if(hit.userData.target?.id===entry.id&&hit.userData.target?.type===(snap.grand?'complex':'portal'))hit.userData.doors=doors;}enter.position.x-=side*.05;});
  box(4.4,1.05,.91,0,.58,22.03,M.wood);for(let n=0;n<36;n++)box(.026,.85,.025,-2.14+n*.122,.59,21.56,M.gold,world,false);box(4.55,.08,1.0,0,1.15,22.03,M.white);box(4.0,.07,.03,0,.27,21.56,M.light,world,false);
  sign('BERGER GLOBAL EXPO',L('Международный выставочный центр','International exhibition centre','国际展览中心'),8.1,1.65,0,4.4,24.94,Math.PI);
  sign(snap.title,L('Ресепшен · переговоры · VIP','Reception · meeting lounge · VIP','接待 · 洽谈 · VIP'),5.6,.68,0,2.6,24.93,Math.PI);
  sign(L('РЕСЕПШЕН','RECEPTION','接待处'),L('Деловой запрос','Business enquiry','商务咨询'),2.8,.50,0,.76,21.55,Math.PI,world,{type:'service',id:'reception'});
- for(const side of [-1,1]){sofa(side*4.4,22.1,0);table(side*4.4,21.02);loungeChair(side*5.7,20.7,-side*Math.PI/2);plant(side*6.5,23.6);sign(side===-1?'MEETING LOUNGE':'VIP LOUNGE',L('Запросить встречу','Request a meeting','预约会谈'),2.25,.64,side*4.4,2.1,24.94,Math.PI,world,{type:'service',id:side===-1?'meeting':'vip'});person(side*3.8,20.5,side*Math.PI/3,world,0x536575);}
+ if(!snap.grand)for(const side of [-1,1]){sofa(side*4.4,22.1,0);table(side*4.4,21.02);loungeChair(side*5.7,20.7,-side*Math.PI/2);plant(side*6.5,23.6);sign(side===-1?'MEETING LOUNGE':'VIP LOUNGE',L('Запросить встречу','Request a meeting','预约会谈'),2.25,.64,side*4.4,2.1,24.94,Math.PI,world,{type:'service',id:side===-1?'meeting':'vip'});person(side*3.8,20.5,side*Math.PI/3,world,0x536575);}
  person(0,22.9,Math.PI,world,0x25394b);for(const side of [-1,1]){const p=person(side*3.05,19.5,Math.PI,world,side<0?0x34445b:0x626568);animated.push({type:'visitor',object:p,x:side*3.05,z:19.5,phase:side});}
 }
 function disposeScene(){sceneEpoch++;carDemos.clear();if(!scene){modelSlots.clear();return;}for(const m of mirrors)m.dispose();mirrors=[];const ms=new Set(),gs=new Set();for(const slot of modelSlots.values()){if(slot.external){slot.root.remove(slot.external);freeModel(slot.external);}}scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}if(o.shadow?.map)o.shadow.map.dispose();});for(const g of gs)g.dispose();for(const m of ms)if(!Object.values(materials).includes(m))m.dispose();for(const t of textures)t.dispose();textures=[];geometries.clear();modelSlots.clear();scene.clear();}
