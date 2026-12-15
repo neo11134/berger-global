@@ -297,7 +297,7 @@ await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-previe
 await gl.locator('#expoExterior').click();
 assert.equal(await gl.locator('#expoExterior').getAttribute('aria-pressed'),'false');
 // Explicit high profile smoke test. Block optional external assets for deterministic rendering.
-await gl.route('https://models.vinish.dev/**',r=>r.abort());await gl.route('https://vinish-models.pages.dev/**',r=>r.abort());await gl.route('https://dl.polyhaven.org/**',r=>r.abort());
+await gl.route('https://berger-global.com/assets/models/**',r=>r.abort());await gl.route('https://models.vinish.dev/**',r=>r.abort());await gl.route('https://vinish-models.pages.dev/**',r=>r.abort());await gl.route('https://dl.polyhaven.org/**',r=>r.abort());
 await gl.locator('#expoQuality').selectOption('high');
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:60000});
