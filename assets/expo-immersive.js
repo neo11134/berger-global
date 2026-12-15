@@ -104,10 +104,10 @@ async function professionalTemplate(kind){
 async function professionalUpgrade(kind,holder,w,h,d,offset=0,character=false){
  if(quality.value!=='high'||(character&&professionalSceneCount>=20))return;if(character)professionalSceneCount++;
  const epoch=sceneEpoch,old=holder.children.slice(),template=await professionalTemplate(kind);
- if(!template||epoch!==sceneEpoch||quality.value!=='high'||!holder.parent||!active)return;
+ if(!template||epoch!==sceneEpoch||quality.value!=='high'||!holder.parent||!active||holder.userData.scan)return;
  try{
  if(character&&!skeletonClone)({clone:skeletonClone}=await import('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/utils/SkeletonUtils.js'));
- if(epoch!==sceneEpoch||!holder.parent||!active)return;
+ if(epoch!==sceneEpoch||!holder.parent||!active||holder.userData.scan)return;
  const obj=character?skeletonClone(template.scene):template.scene.clone(true);const bounds=new T.Box3().setFromObject(obj),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
  if(!Number.isFinite(size.length())||size.length()<.001)return;
  const scale=Math.min(w/Math.max(.001,size.x),h/Math.max(.001,size.y),d/Math.max(.001,size.z));const wrapper=group(0,offset,0,holder);wrapper.scale.setScalar(scale);if(character)wrapper.rotation.y=Math.PI;
@@ -180,7 +180,7 @@ async function installExhibitionScans(){
  try{const response=await fetch(new URL(entry.file,base));if(!response.ok)continue;const buffer=await response.arrayBuffer();if(buffer.byteLength>8*1024*1024)continue;validateGLB(buffer);
  const gltf=await new Promise((ok,no)=>new GLTFLoader().parse(buffer,'',ok,no));if(epoch!==sceneEpoch||!active||!slot.object.parent){freeModel(gltf.scene);return;}
  const size=new T.Box3().setFromObject(gltf.scene).getSize(new T.Vector3());if(size.y<1.3||size.y>2.2||size.y<Math.max(size.x,size.z)*1.1){freeModel(gltf.scene);continue;}
- const holder=slot.object;holder.children.forEach(n=>n.visible=false);holder.scale.setScalar(1);gltf.scene.traverse(n=>{if(n.isMesh){n.castShadow=quality.value==='high';n.receiveShadow=true;}});
+ const holder=slot.object;for(const p of professionalInstances)if(p.holder===holder){p.wrapper.visible=false;p.mixer.stopAllAction();}holder.children.forEach(n=>n.visible=false);holder.scale.setScalar(1);gltf.scene.traverse(n=>{if(n.isMesh){n.castShadow=quality.value==='high';n.receiveShadow=true;}});
  holder.add(gltf.scene);holder.userData.scan=true;used.add(slot);loaded++;renderer.domElement.dataset.scannedPeople=String(loaded);renderer.shadowMap.needsUpdate=true;
  let credit=document.getElementById('expoScanCredit');if(!credit){credit=document.createElement('a');credit.id='expoScanCredit';credit.href='https://huggingface.co/datasets/digitalrealitylab/HSRD-100';credit.target='_blank';credit.rel='noopener';credit.textContent='HSRD-100 · Digital Reality Lab · CC BY 4.0 (modified)';credit.style.cssText='display:block;font-size:11px;padding:4px 8px;';host.insertAdjacentElement('afterend',credit);}credit.hidden=false;wake();
  }catch(e){console.warn('EXPO scan asset skipped',entry.id,e);}
@@ -190,10 +190,10 @@ async function installExhibitionScans(){
 function atriumActivityGuests(){if(quality.value==='low')return;const guests=[
  {x:-3.52,z:5.2,rot:.35,coat:0x9c806e,woman:true,style:'blazer',hair:'bob',role:'phone'},
  {x:3.52,z:5.2,rot:-.35,coat:0x293d53,woman:false,style:'suit',hair:'sidepart',role:'documents'},
- {x:-3.55,z:15.05,rot:Math.PI,coat:0x42565a,woman:false,style:'smart',hair:'swept',role:'greet'},
+ {x:-3.55,z:15.05,rot:Math.PI,coat:0x42565a,woman:false,style:'smart',hair:'swept',role:'observe'},
  {x:-3.55,z:16.05,rot:0,coat:0x75667b,woman:true,style:'blazer',hair:'bun',role:'greet'},
- {x:3.55,z:15.2,rot:-.4,coat:0xc2aa91,woman:true,style:'smart',hair:'waves',role:'tablet'}
- ];for(const v of guests){const g=person(v.x,v.z,v.rot,world,v.coat,v);visitorActivity(g,v.role);animateVisitorActivity(g,0);animated.push({type:'activityGuest',object:g,base:v.rot});}}
+ {x:3.55,z:15.2,rot:-.4,coat:0xc2aa91,woman:true,style:'smart',hair:'waves',role:'observe'}
+ ];for(const v of guests){const g=person(v.x,v.z,v.rot,world,v.coat,v);visitorActivity(g,v.role);animateVisitorActivity(g,0);animated.push({type:'activityGuest',object:g,base:v.rot});if(v.role==='observe'||v.role==='greet')professionalUpgrade(v.woman?'consultant':'executive',g,1.85,1.76,1,0,true);}}
 function conversationGroup(x,z){
  if(quality.value==='low')return;
  for(let i=0;i<2;i++){const p=person(x,z+(i-.5)*.85,i===0?Math.PI:0,world,i===0?0x4d6170:0x73695d);p.scale.setScalar(i===0?1:.96);p.traverse(n=>{if(n.isMesh)n.castShadow=false;});animated.push({type:'conversation',object:p,base:p.rotation.y,phase:i*Math.PI});}
