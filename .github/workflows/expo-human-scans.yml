@@ -1,0 +1,50 @@
+name: Build EXPO real human scans
+on:
+  push:
+    branches: [expo-v35-photogrammetry]
+    paths:
+      - 'scripts/expo_import_scans.py'
+      - '.github/workflows/expo-human-scans.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  convert:
+    if: github.ref == 'refs/heads/expo-v35-photogrammetry'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate runtime syntax
+        run: node --input-type=module --check < assets/expo-immersive.js
+      - name: Install Blender
+        run: sudo apt-get update && sudo apt-get install -y blender
+      - name: Download licensed LOD2 scans and convert to GLB
+        run: blender -b --python-exit-code 1 --python scripts/expo_import_scans.py
+      - name: Check generated pack
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          p=pathlib.Path("assets/models/scans")
+          data=json.loads((p/"manifest.json").read_text())
+          assert 1 <= len(data["models"]) <= 4
+          for m in data["models"]:
+              f=p/m["file"]
+              assert f.stat().st_size <= 8*1024*1024
+              with f.open("rb") as stream:
+                  assert stream.read(4)==b"glTF"
+              assert m["license"]=="CC BY 4.0"
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expo-licensed-photogrammetry
+          path: assets/models/scans/
+      - name: Save converted models on development branch only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/scans/
+          if ! git diff --cached --quiet; then
+            git commit -m "Import attributed HSRD-100 GLB scans for visual review"
+            git push origin HEAD:expo-v35-photogrammetry
+          fi
