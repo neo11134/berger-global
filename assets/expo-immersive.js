@@ -68,13 +68,13 @@ function table(x,z,parent=world){const g=group(x,0,z,parent);cyl(.44,.44,.07,0,.
 function loungeChair(x,z,rot,parent=world){const g=group(x,0,z,parent);g.rotation.y=rot;box(.8,.23,.78,0,.44,0,materials.fabric,g);box(.78,.48,.16,0,.76,.30,materials.fabric,g);for(const a of [-1,1]){box(.10,.40,.73,a*.36,.57,0,materials.wood,g);box(.07,.31,.07,a*.30,.15,.25,materials.gold,g);box(.07,.31,.07,a*.30,.15,-.25,materials.gold,g);}upgradeFurnishing('chair',g,.9,1.05,.95);return g;}
 // Licensed optional GLB assets. High profile only, never blocking initial scene rendering.
 const professionalSources={
- executive:{url:'https://vinish-models.pages.dev/business-people/businessman-with-briefcase.glb',name:'Businessman with Briefcase'},
- consultant:{url:'https://vinish-models.pages.dev/business-people/businesswoman-with-tablet.glb',name:'Businesswoman with Tablet'},
- excavator:{url:'https://models.vinish.dev/construction/excavator.glb',name:'Tracked Excavator',clip:'Dig'},
- dozer:{url:'https://models.vinish.dev/construction/bulldozer.glb',name:'Bulldozer',clip:'Push'},
- roller:{url:'https://models.vinish.dev/construction/road-roller.glb',name:'Road Roller',clip:'Roll'},
- sedan:{url:'https://models.vinish.dev/realistic-cars/executive-sedan.glb',name:'Executive Sedan'},
- robot:{url:'https://models.vinish.dev/robots/robot-arm.glb',name:'Industrial Robot Arm'}
+ executive:{url:'https://berger-global.com/assets/models/businessman-with-briefcase.glb',name:'Businessman with Briefcase'},
+ consultant:{url:'https://berger-global.com/assets/models/businesswoman-with-tablet.glb',name:'Businesswoman with Tablet'},
+ excavator:{url:'https://berger-global.com/assets/models/excavator.glb',name:'Tracked Excavator',clip:'Dig'},
+ dozer:{url:'https://berger-global.com/assets/models/bulldozer.glb',name:'Bulldozer',clip:'Push'},
+ roller:{url:'https://berger-global.com/assets/models/road-roller.glb',name:'Road Roller',clip:'Roll'},
+ sedan:{url:'https://berger-global.com/assets/models/executive-sedan.glb',name:'Executive Sedan'},
+ robot:{url:'https://berger-global.com/assets/models/robot-arm.glb',name:'Industrial Robot Arm'}
 };
 const professionalCache=new Map();let skeletonClone=null,professionalInstances=[],professionalSceneCount=0;
 async function professionalTemplate(kind){
