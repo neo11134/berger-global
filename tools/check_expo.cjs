@@ -190,6 +190,15 @@ assert.equal(await gl.locator('#tourBooths [data-lobby-complex]').count(),12);
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForTimeout(1000);
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-receptions.png')});
+ // Click the actual wall lettering, not just its duplicate navigation button.
+ await gl.evaluate(()=>window.BergerExpo.guidePose({x:0,z:2.4,yaw:-Math.PI/2}));
+ await gl.waitForTimeout(1800);
+ const receptionCanvas=gl.locator('#expoWebgl canvas'), bounds=await receptionCanvas.boundingBox();
+ assert.ok(bounds&&bounds.width>0&&bounds.height>0);
+ await receptionCanvas.click({position:{x:bounds.width*.50,y:bounds.height*.365}});
+ await gl.waitForFunction(()=>window.BergerExpo.snapshot().grand===false&&window.BergerExpo.snapshot().complex===0,{},{timeout:15000});
+ await gl.locator('#expoGrand').click();
+ await gl.waitForFunction(()=>window.BergerExpo.snapshot().grand===true);
 await gl.locator('#tourBooths [data-lobby-complex="4"]').click();
 assert.equal(await gl.evaluate(()=>window.BergerExpo.snapshot().complex),4);
 assert.equal(await gl.evaluate(()=>window.BergerExpo.snapshot().grand),false);
