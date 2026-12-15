@@ -228,6 +228,7 @@ await gl.goto(url+'?expo-test=1');await gl.locator('#virtualTour').scrollIntoVie
 await gl.locator('#expoGrand').click();
 await gl.waitForFunction(()=>window.BergerExpo.snapshot().grand===true);
 assert.equal(await gl.locator('#tourBooths [data-lobby-complex]').count(),12);
+await gl.waitForFunction(()=>document.querySelector('#expoWebgl canvas')?.dataset.layout==='atrium',{},{timeout:20000});
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
 await gl.waitForTimeout(1000);
 await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-receptions.png')});
