@@ -20,6 +20,8 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.52.0 three@0.169.0
       - run: npx playwright install --with-deps chromium
       - run: node --input-type=module --check < assets/expo-immersive.js
+      - name: Check approved atrium first
+        run: EXPO_FOCUS=atrium node tools/check_expo.cjs
       - run: node tools/check_expo.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -27,4 +29,49 @@ jobs:
           name: expo-visual-review
           path: expo-preview/
           if-no-files-found: warn
+          retention-days: 7
+  model-assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check hosted GLB assets and report failures
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, json, pathlib, re, struct, urllib.request
+          src=pathlib.Path('assets/expo-immersive.js').read_text()
+          block=src.split('const professionalSources={',1)[1].split('};',1)[0]
+          urls=re.findall(r"(\w+):\{url:'(https://[^']+)'",block)
+          assert urls, 'Missing model URLs'
+          def check(item):
+              name,url=item
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'BERGER-EXPO-Asset-Check/1.0','Origin':'https://berger-global.com'})
+                  with urllib.request.urlopen(req,timeout=20) as res:
+                      data=res.read(8*1024*1024+1)
+                      cors=res.headers.get('Access-Control-Allow-Origin','')
+                  if not 20 <= len(data) <= 8*1024*1024: raise ValueError('size outside budget')
+                  magic,version,total,n,chunk=struct.unpack_from('<5I',data)
+                  if (magic,version,total,chunk)!=(0x46546c67,2,len(data),0x4e4f534a) or n>len(data)-20: raise ValueError('invalid GLB')
+                  doc=json.loads(data[20:20+n])
+                  if any(x.get('uri') and not x['uri'].startswith('data:') for x in doc.get('buffers',[])+doc.get('images',[])): raise ValueError('external references')
+                  if len(doc.get('nodes',[]))>1000 or len(doc.get('meshes',[]))>250 or sum(a.get('count',0) for a in doc.get('accessors',[]))>4000000: raise ValueError('complexity exceeds budget')
+                  if not url.startswith('https://berger-global.com/assets/models/') and cors not in ('*','https://berger-global.com'): raise ValueError('CORS not confirmed: '+cors)
+                  clips=[a.get('name','') for a in doc.get('animations',[])]
+                  if name in ('executive','consultant') and not (doc.get('skins') and any('walk' in c.lower() for c in clips) and any('idle' in c.lower() for c in clips)): raise ValueError('missing skin/animation')
+                  return dict(model=name,status='available',bytes=len(data),animations=clips)
+              except Exception as e:
+                  return dict(model=name,status='fallback',reason=str(e))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              results=list(pool.map(check,urls))
+          pathlib.Path('expo-model-report.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## External model availability (fallbacks remain enabled)\n\n')
+              for item in results: f.write('- '+item['model']+': '+item['status']+' '+item.get('reason','')+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expo-model-report
+          path: expo-model-report.json
           retention-days: 7
