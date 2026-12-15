@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const http=require('node:http'),fs=require('node:fs');
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/expo.html'?'expo.html':u.pathname==='/assets/expo-immersive.js'?'assets/expo-immersive.js':/^\/assets\/sector-\d+\.webp$/.test(u.pathname)||u.pathname==='/assets/earth.webp'?u.pathname.slice(1):null;if(!p){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript; charset=utf-8':'image/webp');res.end(data);});});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/expo.html';const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/expo.html';const browser=await chromium.launch({headless:true,...(process.env.EXPO_CHROMIUM?{executablePath:process.env.EXPO_CHROMIUM}:{}),args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
 const page=await browser.newPage({viewport});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/assets/expo-immersive.js*',r=>r.abort()); // Explicitly exercise the standard fallback first.
@@ -213,9 +213,37 @@ await page.close();}
 console.log('EXPO standard desktop/mobile interaction checks passed');
 // Actual WebGL smoke test, with pinned Three.js served from local npm files.
 const gl=await browser.newPage({viewport:{width:1280,height:800}});const glErrors=[];gl.on('pageerror',e=>glErrors.push(e.message));
-await gl.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**',async route=>{const relative=new URL(route.request().url()).pathname.split('/three@0.169.0/')[1];const root=path.resolve('node_modules/three');const file=path.resolve(root,relative);if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();await route.fulfill({path:file,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});});
-await gl.goto(url);await gl.locator('#virtualTour').scrollIntoViewIfNeeded();await gl.waitForFunction(()=>!document.querySelector('#expoWebgl').hidden&&!!document.querySelector('#expoWebgl canvas'),{},{timeout:20000});
+await gl.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**',async route=>{const relative=new URL(route.request().url()).pathname.split('/three@0.169.0/')[1];const root=path.dirname(path.dirname(require.resolve('three')));const file=path.resolve(root,relative);if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();await route.fulfill({path:file,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});});
+await gl.goto(url);await gl.locator('#tourCanvas').scrollIntoViewIfNeeded();await gl.waitForFunction(()=>!document.querySelector('#expoWebgl').hidden&&!!document.querySelector('#expoWebgl canvas'),{},{timeout:20000});
 await gl.locator('#tourHall').selectOption('0');await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();await gl.waitForTimeout(500);await gl.locator('#expoWebgl canvas').focus();
 await gl.keyboard.down('d');await gl.waitForFunction(()=>window.BergerExpo.snapshot().pose.x<-.12,{},{timeout:8000});await gl.keyboard.up('d');
 await gl.keyboard.down('w');await gl.waitForFunction(()=>window.BergerExpo.snapshot().pose.z>1.8,{},{timeout:8000});await gl.keyboard.up('w');
-assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement smoke test passed');}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
+assert.equal(await gl.locator('#expoGameHelp').isVisible(),true);assert.equal(await gl.locator('#expoWebgl').isVisible(),true);await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-game.png')});assert.deepEqual(glErrors,[]);await gl.close();console.log('EXPO WebGL movement smoke test passed');
+const mobile=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const mobileErrors=[];mobile.on('pageerror',e=>mobileErrors.push(e.message));
+await mobile.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**', async route=>{
+ const root=path.dirname(path.dirname(require.resolve('three')));
+ const file=path.resolve(root,new URL(route.request().url()).pathname.split('/three@0.169.0/')[1]);
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();
+ return route.fulfill({path:file,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
+});
+await mobile.goto(url);await mobile.locator('#tourCanvas').scrollIntoViewIfNeeded();
+const joystick=mobile.locator('#expoJoystick'),canvas=mobile.locator('#expoWebgl canvas');
+await canvas.waitFor({state:'visible',timeout:20000});
+await joystick.scrollIntoViewIfNeeded();
+const box=await joystick.boundingBox(),cdp=await mobile.context().newCDPSession(mobile);
+assert.ok(box&&box.width>0);
+await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height*.2}]});
+try{
+ await mobile.waitForFunction(()=>window.BergerExpo.snapshot().pose.z>1.63,null,{timeout:10000});
+ await mobile.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ assert.equal(await joystick.locator('span').evaluate(e=>e.style.transform),'translate(-50%, -50%)');
+ const z=await mobile.evaluate(()=>window.BergerExpo.snapshot().pose.z);
+ await mobile.waitForTimeout(500);
+ assert.ok(Math.abs((await mobile.evaluate(()=>window.BergerExpo.snapshot().pose.z))-z)<.035,'movement continued after visibility change');
+}finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+await mobile.locator('#expoQuality').selectOption('low');
+await mobile.waitForFunction(()=>{const c=document.querySelector('#expoWebgl canvas');return Math.abs(c.width-c.getBoundingClientRect().width)<2;});
+assert.deepEqual(mobileErrors,[]);
+await mobile.close();console.log('EXPO mobile WebGL touch, visibility reset and fixed quality passed');
+}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
