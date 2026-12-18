@@ -5,7 +5,10 @@ The archive is downloaded to temporary storage, never committed.
 """
 import bpy
 import pathlib, tempfile, zipfile, urllib.request, shutil, json, math
-from mathutils import Vector
+from mathutils import Vector, Matrix
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+from expo_scan_materials import repair_obj_references, require_photo_materials
 URL="https://prod-cdn.artec3d.com/content-hub-3dmodels/car_pbr.zip?VersionId=1Lp6IRqf206Efx79y89CEUesGyliWR7S"
 SOURCE="https://www.artec3d.com/3d-models/car"
 OUT=pathlib.Path("assets/models/automotive-scans")
@@ -28,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if gltfs:
         bpy.ops.import_scene.gltf(filepath=str(max(gltfs,key=lambda p:p.stat().st_size)))
     elif objs:
-        obj=max(objs,key=lambda p:p.stat().st_size)
+        obj=repair_obj_references(max(objs,key=lambda p:p.stat().st_size),root)
         if hasattr(bpy.ops.wm,"obj_import"): bpy.ops.wm.obj_import(filepath=str(obj),forward_axis="NEGATIVE_Z",up_axis="Y")
         else: bpy.ops.import_scene.obj(filepath=str(obj),axis_forward="-Z",axis_up="Y")
     elif fbxs:
@@ -44,15 +47,26 @@ with tempfile.TemporaryDirectory() as tmp:
         return lo,hi
     lo,hi=bounds()
     size=hi-lo
-    if not (max(size.x,size.y)>size.z*2 and min(size.x,size.y)>size.z*.9): raise RuntimeError("Car orientation must be reviewed: "+str(size))
-    if size.x>size.y:
-        from mathutils import Matrix
-        rotation=Matrix.Rotation(math.pi/2,4,"Z")
-        originals={o:o.matrix_world.copy() for o in meshes}
-        for o in meshes: o.matrix_world=rotation@originals[o]
+    if size.y<min(size.x,size.z)*.65:
+        rotation=Matrix.Rotation(math.pi/2,4,"X")
+        for o in meshes: o.matrix_world=rotation@o.matrix_world
         bpy.context.view_layer.update()
+    # Find the long axis in the horizontal plane rather than relying on archive bounding boxes.
+    import numpy as np
+    sample=[]
+    for o in meshes:
+        stride=max(1,len(o.data.vertices)//20000)
+        sample.extend(tuple(o.matrix_world@o.data.vertices[i].co)[:2] for i in range(0,len(o.data.vertices),stride))
+    if len(sample)<100: raise RuntimeError("Insufficient scan geometry")
+    _, axes=np.linalg.eigh(np.cov(np.asarray(sample).T))
+    long=axes[:,-1]
+    angle=math.pi/2-math.atan2(long[1],long[0])
+    rotation=Matrix.Rotation(angle,4,"Z")
+    for o in meshes: o.matrix_world=rotation@o.matrix_world
+    bpy.context.view_layer.update()
     lo,hi=bounds()
     size=hi-lo
+    if not (1.7<size.y/size.z<4.8 and .30<size.x/size.y<.70): raise RuntimeError("Car proportions require visual review: "+str(size))
     center=Vector(((lo.x+hi.x)/2,(lo.y+hi.y)/2,lo.z))
     scale=4.4/size.y
     originals={o:o.matrix_world.copy() for o in meshes}
@@ -71,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
             modifier=o.modifiers.new("Web optimization","DECIMATE")
             modifier.ratio=min(1,100000/total)
             bpy.ops.object.modifier_apply(modifier=modifier.name)
-    images=[i for i in bpy.data.images if i.type=="IMAGE" and i.size[0]>0]
+    images=require_photo_materials(meshes)
     if not images: raise RuntimeError("Missing photographic textures; do not publish")
     output=OUT/"artec-car.glb"
     for resolution in (2048,1024,512):

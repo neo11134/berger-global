@@ -1,0 +1,87 @@
+name: Rebuild EXPO photographic assets
+on:
+  push:
+    branches: [expo-v40-reception-led]
+    paths:
+      - 'scripts/expo_scan_materials.py'
+      - 'scripts/expo_import_scans.py'
+      - 'scripts/expo_import_car_scan.py'
+      - '.github/workflows/expo-scan-rebuild.yml'
+  workflow_dispatch:
+concurrency:
+  group: expo-photographic-assets-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  convert:
+    if: github.ref == 'refs/heads/expo-v40-reception-led'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python -m py_compile scripts/expo_scan_materials.py scripts/expo_import_scans.py scripts/expo_import_car_scan.py
+      - run: node --input-type=module --check < assets/expo-immersive.js
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - name: Verify Blender NumPy dependency
+        run: blender -b --python-exit-code 1 --python-expr "import numpy; print(numpy.__version__)"
+      - name: Convert real human scans
+        id: people
+        continue-on-error: true
+        run: blender -b --python-exit-code 1 --python scripts/expo_import_scans.py
+      - name: Convert real vehicle scan
+        id: car
+        continue-on-error: true
+        run: blender -b --python-exit-code 1 --python scripts/expo_import_car_scan.py
+      - name: Validate embedded photographic materials and file size
+        run: |
+          python - <<'PY'
+          import json, pathlib, struct
+          for folder in ('scans','automotive-scans'):
+              p=pathlib.Path('assets/models')/folder
+              manifest=p/'manifest.json'
+              if not manifest.exists():
+                  print('Missing validated pack:',folder)
+                  continue
+              for m in json.loads(manifest.read_text())['models']:
+                  f=p/m['file']
+                  assert 20<f.stat().st_size<=8*1024*1024
+                  with f.open('rb') as s:
+                      magic, version, length=struct.unpack('<4sII',s.read(12))
+                      assert magic==b'glTF' and version==2 and length==f.stat().st_size
+                      n,typ=struct.unpack('<II',s.read(8))
+                      assert typ==0x4e4f534a
+                      gltf=json.loads(s.read(n))
+                  assert gltf.get('images') and gltf.get('textures')
+                  assert any('baseColorTexture' in mat.get('pbrMetallicRoughness',{}) for mat in gltf.get('materials',[]))
+                  assert all('bufferView' in img or img.get('uri','').startswith('data:') for img in gltf['images'])
+                  assert m['license']=='CC BY 4.0'
+                  print('Validated embedded original texture:',f)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expo-rebuilt-scans
+          path: |
+            assets/models/scans/
+            assets/models/automotive-scans/
+          if-no-files-found: warn
+      - name: Save successfully verified scan packs on development branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for folder in scans automotive-scans; do
+            if test -f assets/models/$folder/manifest.json; then git add assets/models/$folder/; fi
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "Import verified textured scans for v40 visual review"
+            git fetch origin expo-v40-reception-led
+            git rebase origin/expo-v40-reception-led
+            git push origin HEAD:expo-v40-reception-led
+          fi
+      - name: Require both conversions before release
+        env:
+          PEOPLE: ${{ steps.people.outcome }}
+          CAR: ${{ steps.car.outcome }}
+        run: test "$PEOPLE" = success && test "$CAR" = success

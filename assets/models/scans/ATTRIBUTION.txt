@@ -1,0 +1,3 @@
+HSRD-100 by Digital Reality Lab, licensed under CC BY 4.0. Modified: GLB conversion, scaling and texture resizing.
+https://huggingface.co/datasets/digitalrealitylab/HSRD-100
+https://creativecommons.org/licenses/by/4.0/

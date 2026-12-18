@@ -319,7 +319,17 @@ await gl.route('https://berger-global.com/assets/models/**',async route=>{
 await gl.locator('#expoGrand').click();
 await gl.locator('#expoQuality').selectOption('high');
 await gl.locator('#expoWebgl canvas').scrollIntoViewIfNeeded();
-await gl.waitForFunction(()=>['bloom-ssao','bloom','color'].includes(document.querySelector('#expoWebgl canvas')?.dataset.postfx),{},{timeout:90000});
+ // High quality uses direct native rendering with an adaptive pixel budget.
+ const nativeViewport=()=>{const c=document.querySelector('#expoWebgl canvas');if(!c||c.dataset.postfx!=='direct'||!c.dataset.viewport)return false;const r=c.getBoundingClientRect(),[w,h,dpr]=c.dataset.viewport.split('/').map(Number);return r.width>0&&r.height>0&&Math.abs(w-r.width)<2&&Math.abs(h-r.height)<2&&Math.abs(c.width-w*dpr)<2&&Math.abs(c.height-h*dpr)<2&&Math.abs(Number(c.dataset.viewportAspect)-r.width/r.height)<.005&&dpr>=.6&&dpr<=2;};
+ await gl.waitForFunction(nativeViewport,{},{timeout:90000});
+ await gl.locator('#tourFull').click();
+ await gl.waitForFunction(()=>document.querySelector('#tourShell').classList.contains('tour-expanded'));
+ await gl.waitForFunction(nativeViewport,{},{timeout:30000});
+ await gl.locator('#expoWebgl canvas').screenshot({path:path.resolve('expo-preview/webgl-fullscreen-native.png'),timeout:60000});
+ await gl.locator('#tourFull').click();
+ await gl.waitForFunction(()=>!document.querySelector('#tourShell').classList.contains('tour-expanded'));
+ await gl.waitForFunction(nativeViewport,{},{timeout:30000});
+ console.log('EXPO direct rendering and fullscreen canvas proportions passed');
 await gl.waitForFunction(()=>Number(document.querySelector('#expoWebgl canvas')?.dataset.characterModels)>=12,{},{timeout:120000});
 if(fs.existsSync('assets/models/expo-v24/reception.glb')){
  await gl.waitForFunction(()=>Number(document.querySelector('#expoWebgl canvas')?.dataset.receptionModels)===12,{},{timeout:120000});

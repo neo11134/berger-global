@@ -9,7 +9,10 @@ import pathlib
 import tempfile
 import zipfile
 import math
-from mathutils import Vector
+from mathutils import Vector, Matrix
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+from expo_scan_materials import repair_obj_references, require_photo_materials
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://huggingface.co/datasets/digitalrealitylab/HSRD-100/resolve/main/"
@@ -29,7 +32,9 @@ def inspect(row):
         if meta.get("pose_type", "").lower() != "standing":
             return None
         outfit = " ".join(str(meta.get(k, "")) for k in ("outfit_type","clothing","upper_clothing")).lower()
-        if not any(k in outfit for k in ("business","formal","suit","blazer","smart")):
+        if any(k in outfit for k in ("swimwear","underwear","sportswear","costume","nude")):
+            return None
+        if not any(k in outfit for k in ("business","formal","suit","blazer","smart","casual","shirt","jacket","coat","sweater","trousers")):
             return None
         activity = meta.get("activity","").lower()
         role = "phone" if "phone" in activity else "documents" if any(k in activity for k in ("read","document","paper")) else "observe"
@@ -43,7 +48,7 @@ def inspect(row):
 rows = [json.loads(line) for line in get("manifest/poses.jsonl").decode().splitlines() if line.strip()]
 with ThreadPoolExecutor(max_workers=4) as executor:
     candidates = [x for x in executor.map(inspect, rows) if x]
-candidates.sort(key=lambda x: (x[2]=="observe", x[0]["pose_id"]))
+candidates.sort(key=lambda x: (not any(k in str(x[1]).lower() for k in ("business","formal","suit","blazer")), x[0]["pose_id"]))
 selected = []
 seen = set()
 # Keep at most four distinct people, prioritize two per gender if available.
@@ -55,6 +60,7 @@ for sex in ("Female","Male"):
         if sum(x[0].get("sex")==sex for x in selected)>=2:
             break
         selected.append(c); seen.add(row["person_id"])
+print("Matching standing scans:",len(candidates),"selected:",len(selected))
 if not selected:
     raise RuntimeError("No matching business/formal standing scans. Do not substitute inappropriate poses.")
 
@@ -72,7 +78,7 @@ def build(row,meta,role):
         objs=list(root.rglob("*.obj"))
         if not objs: raise RuntimeError("Missing OBJ in "+pose)
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        obj=max(objs,key=lambda p:p.stat().st_size)
+        obj=repair_obj_references(max(objs,key=lambda p:p.stat().st_size),root)
         if hasattr(bpy.ops.wm,"obj_import"):
             bpy.ops.wm.obj_import(filepath=str(obj),forward_axis="NEGATIVE_Z",up_axis="Y")
         else:
@@ -80,7 +86,7 @@ def build(row,meta,role):
         meshes=[o for o in bpy.context.scene.objects if o.type=="MESH"]
         if not meshes: raise RuntimeError("No mesh")
         # Export only the textured mesh, with a web-friendly 2K texture.
-        images=[i for i in bpy.data.images if i.type=="IMAGE" and i.size[0]>0]
+        images=require_photo_materials(meshes)
         if not images: raise RuntimeError("Missing photographic texture")
         for image in images:
             width,height=image.size
@@ -93,6 +99,14 @@ def build(row,meta,role):
         lo=Vector(tuple(min(v[i] for v in points) for i in range(3)))
         hi=Vector(tuple(max(v[i] for v in points) for i in range(3)))
         size=hi-lo
+        if size.y>max(size.x,size.z)*1.15:
+            rotation=Matrix.Rotation(math.pi/2,4,"X")
+            for o in meshes: o.matrix_world=rotation@o.matrix_world
+            bpy.context.view_layer.update()
+            points=[o.matrix_world@Vector(v) for o in meshes for v in o.bound_box]
+            lo=Vector(tuple(min(v[i] for v in points) for i in range(3)))
+            hi=Vector(tuple(max(v[i] for v in points) for i in range(3)))
+            size=hi-lo
         if size.z <= 0 or size.z < max(size.x,size.y)*1.15:
             raise RuntimeError("Unverified scan orientation: "+str(size))
         center=Vector(((lo.x+hi.x)/2,(lo.y+hi.y)/2,lo.z))
