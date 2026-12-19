@@ -1,0 +1,12 @@
+name: BERGER accounts and lead storage
+on:
+  push:
+    paths: ['backend/**','tools/portal_test.py','.github/workflows/portal.yml']
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: php -l backend/berger-api.php && php -l backend/install.php && python3 tools/portal_test.py
