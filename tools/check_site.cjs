@@ -29,6 +29,11 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('.industry').count(),10);assert.equal(new Set(await page.locator('.industry img').evaluateAll(imgs=>imgs.map(x=>x.getAttribute('src')))).size,10);
  assert.equal(await page.locator('.product').count(),11);
  await page.screenshot({path:path.join(output,'industries.png'),fullPage:true});
+ await page.locator('.industry[data-group="agriculture"]').click();await page.locator('#industryDetail').waitFor();
+ assert.equal(await page.locator('[data-pick]').count(),7);assert.equal(await page.locator('#industryGrid').isVisible(),false);
+ await page.locator('#groupBack').click();await page.locator('#industryGrid').waitFor();
+ assert.match(await page.locator('.industry[data-group="agriculture"] img').getAttribute('src'),/sector-1\.webp\?v=/);
+
  await page.locator('#allCats').click();
  assert.equal(await page.locator('[data-cid]').count(),70);
  await page.locator('[data-cid="industrial-robots"]').click();await page.locator('#catalog').waitFor();assert.equal(await page.locator('#categorySelect').inputValue(),'industrial-robots');
@@ -37,6 +42,11 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('.product').count(),0);
  await page.locator('#resetFilters').click();
  assert.equal(await page.locator('.product').count(),11);
+ await page.locator('[data-compare]').nth(0).click();await page.locator('[data-compare]').nth(1).click();await page.locator('#compareOpen').click();
+ await page.locator('.comparison-table').waitFor();assert.equal(await page.locator('.comparison-table thead th').count(),3);
+ await page.locator('#closeModal').click();await page.locator('#compareClear').click();
+ await page.locator('#sortProducts').selectOption('maker');assert.match(await page.locator('.product-maker').first().textContent(),/Gausium/);
+ await page.locator('#resetFilters').click();
  await page.locator('#searchQuery').fill('Jiangsong');assert.equal(await page.locator('.product').count(),5);
  await page.locator('#searchQuery').fill('MEFERI');assert.equal(await page.locator('.product').count(),6);
  await page.locator('#resetFilters').click();
@@ -61,6 +71,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('.draft h3').filter({hasText:'Synthetic test product'}).waitFor();
  assert.equal(await page.locator('#signup').count(),0);
  await page.locator('#closeModal').click();
+ await page.goto(url+'?model=jiangsong-js-f1500-spc#catalog');await page.locator('#modal[open]').waitFor();assert.match(await page.locator('#modalTitle').innerText(),/JS-F1500-SPC/);await page.locator('#copyModel').waitFor();await page.locator('#closeModal').click();
  await page.goto(url+'?showcase=pudu&lang=en');
  await page.locator('#modal[open]').waitFor();assert.match(await page.locator('#modalTitle').innerText(),/PUDU/);
  await page.locator('#closeModal').click();
@@ -71,12 +82,12 @@ const server=http.createServer((req,res)=>{
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollHeight<1200),'mobile home overly tall');
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth+1),'mobile page overflows');
  await mobile.screenshot({path:path.join(output,'mobile.png'),fullPage:true});
- await mobile.locator('#heroInput').fill('Jiangsong');await mobile.locator('#heroSearch button').click();await mobile.locator('#catalog').waitFor();assert.equal(await mobile.locator('.product:visible').count(),5);
+ await mobile.locator('#heroInput').fill('Jiangsong');await mobile.locator('#heroSuggestions').waitFor();assert.ok(await mobile.locator('.suggestion').count()>0);await mobile.locator('#heroSearch button').click();await mobile.locator('#catalog').waitFor();assert.equal(await mobile.locator('.product:visible').count(),5);assert.equal(await mobile.locator('#advancedFilters').isVisible(),false);await mobile.locator('#filterToggle').click();await mobile.locator('#advancedFilters').waitFor();
  await mobile.locator('.header .brand').click();await mobile.locator('.home-route').first().waitFor();assert.equal(await mobile.locator('.product:visible').count(),0);
  await mobile.goBack();await mobile.locator('#catalog').waitFor();
  await page.route(u=>u.pathname==='/market-api.php'&&u.searchParams.get('action')==='state',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({enabled:true,owner_only:true,profile:null,products:[]})}));
  await page.goto(url+'?owner=1');await page.locator('#signin').waitFor();assert.equal(await page.locator('#signup').count(),0);await page.locator('#signin').click();await page.locator('#authForm').waitFor();assert.equal(await page.locator('input[name=password]').getAttribute('type'),'password');
  await page.locator('#closeModal').click();
- console.log('PASS: compact home, independent sections, browser history, owner sign-in, 70 categories, 11 official models, search, favourites, details, 3 languages, local draft, PUDU and mobile layout.');
+ console.log('PASS: compact home, industry subcategories, image versioning, search suggestions, filters, sorting, comparison, direct product links, owner sign-in, 70 categories, 11 official models, favourites, 3 languages, draft and mobile layout.');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
