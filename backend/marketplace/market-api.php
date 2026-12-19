@@ -21,12 +21,12 @@ function picture(string $s):array{
 }
 function product_public(array $r):array{unset($r['owner'],$r['image_blob'],$r['image_type']);$r['image']=!empty($r['has_image'])?'market-api.php?action=image&id='.$r['id']:'';unset($r['has_image']);return $r;}
 try{
- $cfgpath=getenv('BERGER_MARKET_CONFIG')?:dirname(__DIR__).'/.berger-market/config.php';
+ $cfgpath=getenv('BERGER_MARKET_CONFIG')?:dirname(__DIR__,2).'/.berger-market/config.php';
  $real=realpath($cfgpath);$root=realpath($_SERVER['DOCUMENT_ROOT']??__DIR__);
- if(!$real||!$root||str_starts_with($real,$root.DIRECTORY_SEPARATOR)||!is_readable($real))reply(['enabled'=>false],503);
+ if(!$real||!$root||str_starts_with($real,$root.DIRECTORY_SEPARATOR)||!is_readable($real)||is_link($cfgpath)||(fileperms($real)&0077)||(fileperms(dirname($real))&0077))reply(['enabled'=>false],503);
  $cfg=require $real;$https=!empty($_SERVER['HTTPS'])&&strtolower((string)$_SERVER['HTTPS'])!=='off';
- $origin=(string)($cfg['origin']??'');$policy=(string)($cfg['policy']??'');
- if(!$https||($cfg['enabled']??false)!==true||($cfg['russian_storage_verified']??false)!==true||($cfg['documents_approved']??false)!==true||!str_starts_with($origin,'https://')||!str_starts_with($policy,$origin.'/')||empty($cfg['operator'])||empty($cfg['admin_hash'])||empty($cfg['salt']))reply(['enabled'=>false],503);
+ $origin=(string)($cfg['origin']??'');$policy=(string)($cfg['policy']??'');$ownerOnly=($cfg['mode']??'')==='owner';
+ if(!$https||($cfg['enabled']??false)!==true||(!$ownerOnly&&(($cfg['russian_storage_verified']??false)!==true||($cfg['documents_approved']??false)!==true||!str_starts_with($policy,$origin.'/')||empty($cfg['operator'])))||!str_starts_with($origin,'https://')||empty($cfg['admin_hash'])||empty($cfg['salt']))reply(['enabled'=>false],503);
  $db=new PDO('sqlite:'.dirname($real).'/market.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_TIMEOUT=>5]);
  $db->exec("PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS market_users(id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL, password TEXT NOT NULL, company TEXT NOT NULL, consent_version TEXT NOT NULL, created INTEGER NOT NULL);
@@ -35,29 +35,30 @@ try{
  CREATE TABLE IF NOT EXISTS market_rate(bucket TEXT PRIMARY KEY,hits INTEGER NOT NULL,expires INTEGER NOT NULL);");
  $action=$_GET['action']??'';ok(is_string($action));
  if($action==='image'){
+   ok(!$ownerOnly,'not_found',404);
    ok($_SERVER['REQUEST_METHOD']==='GET');$id=$_GET['id']??'';ok(is_string($id)&&preg_match('/^[a-f0-9]{32}$/D',$id)===1);
    $r=item("SELECT image_blob,image_type FROM market_items WHERE id=? AND status='published'",[$id]);
    ok(!empty($r['image_blob'])&&in_array($r['image_type'],['image/jpeg','image/png','image/webp'],true),'not_found',404);
    header('Content-Type: '.$r['image_type']);header('Cache-Control: public, max-age=600');echo $r['image_blob'];exit;
  }
  ok($_SERVER['REQUEST_METHOD']==='POST'&&str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json'),'method',405);
- ok(($_SERVER['HTTP_X_BERGER_MARKET']??'')==='1'&&($_SERVER['HTTP_ORIGIN']??$origin)===$origin&&in_array($_SERVER['HTTP_SEC_FETCH_SITE']??'same-origin',['same-origin','none'],true),'origin',403);
+ ok(($_SERVER['HTTP_X_BERGER_MARKET']??'')==='1'&&($_SERVER['HTTP_ORIGIN']??'')===$origin&&in_array($_SERVER['HTTP_SEC_FETCH_SITE']??'same-origin',['same-origin','none'],true),'origin',403);
  $raw=file_get_contents('php://input',false,null,0,1550001);ok(is_string($raw)&&strlen($raw)<=1550000,'size',413);$in=json_decode($raw,true,15);ok(is_array($in));
  $now=time();$bucket=hash_hmac('sha256',($_SERVER['REMOTE_ADDR']??'').'|'.$action.'|'.intdiv($now,600),(string)$cfg['salt']);
  q('DELETE FROM market_rate WHERE expires<?',[$now]);q('INSERT INTO market_rate VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1',[$bucket,$now+610]);
  ok((int)item('SELECT hits FROM market_rate WHERE bucket=?',[$bucket])['hits']<=match($action){'register','login'=>12,'submit'=>20,default=>200},'rate',429);
- ini_set('session.use_strict_mode','1');ini_set('session.use_only_cookies','1');session_name('BERGERMARKETSESSION');session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);session_start();
+ $sessionDir=dirname($real).'/sessions';if(!is_dir($sessionDir)&&!mkdir($sessionDir,0700)&&!is_dir($sessionDir))bad('unavailable',503);ok(!is_link($sessionDir)&&(fileperms($sessionDir)&0077)===0,'unavailable',503);session_save_path($sessionDir);ini_set('session.use_strict_mode','1');ini_set('session.use_only_cookies','1');session_name('BERGERMARKETSESSION');session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);session_start();
  if(($_SESSION['until']??0)<$now)$_SESSION=[];
- $uid=(string)($_SESSION['id']??'');$admin=$uid==='admin';
+ $uid=(string)($_SESSION['id']??'');$admin=$uid==='admin';if(($ownerOnly&&$uid!==''&&!$admin)||($admin&&!hash_equals(hash('sha256',(string)$cfg['admin_hash']),(string)($_SESSION['auth_version']??'')))){$_SESSION=[];$uid='';$admin=false;}
  $profile=$admin?['login'=>'admin','company'=>'BERGER GLOBAL EXPO']:($uid?item('SELECT login,company FROM market_users WHERE id=?',[$uid]):[]);
  if($uid!==''&&!$profile){$_SESSION=[];$uid='';$admin=false;}
  if($action==='state'){
-   $rows=q("SELECT id,title,company,cat,country,description AS desc,price,moq,website,status,CASE WHEN length(image_blob)>0 THEN 1 ELSE 0 END has_image FROM market_items WHERE status='published' ORDER BY created DESC LIMIT 200")->fetchAll();
-   reply(['enabled'=>true,'policy'=>$policy,'profile'=>$profile?:null,'products'=>array_map('product_public',$rows)]);
+   $rows=$ownerOnly?[]:q("SELECT id,title,company,cat,country,description AS desc,price,moq,website,status,CASE WHEN length(image_blob)>0 THEN 1 ELSE 0 END has_image FROM market_items WHERE status='published' ORDER BY created DESC LIMIT 200")->fetchAll();
+   reply(['enabled'=>true,'owner_only'=>$ownerOnly,'policy'=>$ownerOnly?'':$policy,'profile'=>$profile?:null,'products'=>array_map('product_public',$rows)]);
  }
  if($action==='logout'){$_SESSION=[];session_destroy();reply(['ok'=>true]);}
  if($action==='register'||$action==='login'){
-   $login=strtolower(f('login',48));$pw=f('password',72);ok(preg_match('/^[a-z0-9_.-]{4,48}$/D',$login)===1&&strlen($pw)>=12);
+   $login=strtolower(f('login',48));$pw=$in['password']??'';ok(is_string($pw)&&strlen($pw)<=72);ok(!$ownerOnly||($action==='login'&&$login==='admin'),'closed',403);ok(preg_match('/^[a-z0-9_.-]{4,48}$/D',$login)===1&&strlen($pw)>=12);
    if($action==='register'){
      ok($login!=='admin'&&($in['consent']??false)===true,'consent');
      $id=newid();$company=f('company',250);$res=q("INSERT OR IGNORE INTO market_users VALUES(?,?,?,?,?,?)",[$id,$login,password_hash($pw,PASSWORD_DEFAULT),$company,(string)($cfg['policy_version']??'1'),$now]);
@@ -66,9 +67,10 @@ try{
      $u=$login==='admin'?['id'=>'admin','password'=>$cfg['admin_hash'],'company'=>'BERGER GLOBAL EXPO']:item('SELECT id,password,company FROM market_users WHERE login=?',[$login]);
      ok(password_verify($pw,$u['password']??$cfg['admin_hash'])&&!empty($u),'login',401);$id=$u['id'];$company=$u['company'];
    }
-   session_regenerate_id(true);$_SESSION=['id'=>$id,'until'=>$now+43200];reply(['ok'=>true,'profile'=>['login'=>$login,'company'=>$company]]);
+   session_regenerate_id(true);$_SESSION=['id'=>$id,'until'=>$now+($id==='admin'?1800:43200),'auth_version'=>$id==='admin'?hash('sha256',(string)$cfg['admin_hash']):''];reply(['ok'=>true,'profile'=>['login'=>$login,'company'=>$company]]);
  }
  mustLogin();
+ if($ownerOnly&&$action!=='dashboard')bad('closed',403);
  if($action==='submit'){
    ok(!$admin&&($in['rights']??false)===true,'rights',403);
    $cat=f('cat',60);$categories=json_decode(file_get_contents(dirname($real).'/categories.json'),true,8,JSON_THROW_ON_ERROR);

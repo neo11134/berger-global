@@ -1,0 +1,20 @@
+name: Check marketplace owner pilot
+on:
+  push:
+    branches: [main]
+    paths: ['backend/marketplace/**', '.github/workflows/check-marketplace-owner.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP owner pilot smoke test
+        run: |
+          php -v
+          php -l backend/marketplace/market-api.php
+          php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'
+          python3 backend/marketplace/test_owner.py
+          python3 -m py_compile backend/marketplace/install_owner.py
