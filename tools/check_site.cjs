@@ -1,23 +1,62 @@
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');const p=u.pathname==='/'?'index.html':u.pathname.slice(1);if(!/^(index\.html|demo\/[A-Z_]+\.html|assets\/(?:style\.css|site\.js|data\.js|logo\.svg|favicon\.svg|earth\.webp|founder\.webp|sector-\d+\.webp))$/.test(p)){res.writeHead(404).end();return;}fs.readFile(p,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.css')?'text/css':p.endsWith('.svg')?'image/svg+xml':'image/webp');res.end(data);});});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/index.html';const browser=await chromium.launch();
-try{for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
-const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);assert.equal(await page.locator('#catalog .card').count(),4);assert.ok(await page.locator('#founder .signed').isVisible());await page.locator('#order').click();assert.ok(await page.locator('dialog input[name=topic]').inputValue().then(s=>s.includes('Старт')));await page.locator('.close').click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));await page.goto(url+'?portal=1');
-assert.equal(await page.locator('#fxTicker .fx-quote').count(),4);assert.equal(await page.locator('#navDirectoryLinks a').count(),9);await page.locator('#navSearch').click();await page.locator('#siteSearchInput').fill('BERGER MEDIA');assert.ok(await page.locator('#siteSearchResults a').count()>0);await page.locator('#siteSearchClose').click();assert.equal(await page.locator('#partnerDirectory').count(),1);await page.locator('#marketStatus').selectOption('verified');assert.ok(await page.locator('[data-country=RU]').isDisabled());await page.locator('#marketStatus').selectOption('interest');await page.locator('[data-country=CN]').click();assert.equal(await page.locator('[data-country=CN]').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#trust').count(),1);assert.equal(await page.locator('#profileDirections p').count(),8);
-assert.equal(await page.locator('#businessEntry article').count(),4);assert.equal(await page.locator('#sectors article').count(),8);assert.equal(await page.locator('#software,#orders,#products,#bundleCTA').count(),0);assert.equal(await page.locator('a[href*="#software"],a[href*="#orders"],a[href*="demo/"]').count(),0);
-assert.equal(await page.locator('#intakeForm').count(),0);const links=await page.locator('#sectors article .actions a').evaluateAll(a=>a.map(x=>x.href));assert.equal(new Set(links).size,8);
-fs.mkdirSync('site-preview',{recursive:true});await page.screenshot({path:'site-preview/home-'+viewport.width+'.png'});
-for(const link of links){await page.goto(link);assert.equal(await page.locator('#directionPage').isVisible(),true);assert.equal(await page.locator('#sectors').isVisible(),false);assert.match(await page.locator('#directionPage h1').textContent(),/^BERGER /);assert.equal(await page.locator('#directionForm').count(),1);assert.equal(await page.locator('.direction-products,a[href*="#software"],a[href*="demo/"]').count(),0);}
-await page.goto(url+'?direction=dental-profit');assert.equal(await page.locator('#directionForm').count(),0);await page.goto(url+'?direction=dental-control');assert.equal(await page.locator('#directionForm').count(),0);await page.goto(links[2]);await page.locator('#lang').selectOption('1');assert.match(await page.locator('#directionPage').textContent(),/Discuss your project/);
-await page.locator('#directionBrief').fill('Synthetic project brief');await page.locator('#directionForm button').click();assert.equal(await page.locator('#enquiryPanel').isVisible(),true);assert.match(await page.locator('#enquiryText').inputValue(),/Synthetic project brief/);await page.locator('#enquiryClose').click();
-await page.locator('#lang').selectOption('2');assert.match(await page.locator('#directionPage').textContent(),/洽谈项目/);
-await page.screenshot({path:'site-preview/direction-'+viewport.width+'.png'});
-assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'horizontal overflow');
-await page.route('**/media-public.php',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({available:true,items:[{id:'a'.repeat(32),title:'Synthetic approved editorial',body:'<script>plain text</script>',kind:'advert',category:'ai',language:'en',link:'https://example.invalid/',credit:'Synthetic',ad_label:'Test sponsor',published:1797292800,photo:0}]})}));
-await page.goto(url+'?media=1');assert.equal(await page.locator('#mediaCoverage button').count(),11);assert.ok(await page.locator('#mediaArchiveDate option').count()>=1);const dates=await page.locator('#mediaArchiveDate option').allTextContents();if(dates.length>1){await page.locator('#mediaArchiveDate').selectOption({index:1});assert.ok(await page.locator('#mediaCards article').count()>0);await page.locator('#mediaArchiveDate').selectOption('all');}assert.ok(await page.locator('#mediaCards article').count()<=12);if(await page.locator('#mediaMore').isVisible()){await page.locator('#mediaMore').click();assert.ok(await page.locator('#mediaCards article').count()<=24);}assert.equal(await page.locator('#fxGrid>div').count(),8);await page.locator('#fxAmount').fill('100');await page.locator('#fxFrom').selectOption('RUB');await page.locator('#fxTo').selectOption('RUB');assert.match(await page.locator('#fxResult').textContent(),/100[.,]00 RUB/);await page.locator('#mediaPublishedCards article').first().waitFor();assert.equal(await page.locator('#mediaPublishedCards h3').textContent(),'Synthetic approved editorial');assert.match(await page.locator('.media-disclosure').textContent(),/Test sponsor/);assert.equal(await page.locator('#mediaPublishedCards script').count(),0);assert.equal(await page.locator('#mediaPage').isVisible(),true);assert.equal(await page.locator('#sectors').isVisible(),false);assert.equal(await page.locator('#mediaCategory option').count(),12);assert.equal(await page.locator('#bulletinCategory option').count(),12);
-const expected=await page.evaluate(()=>bulletinItems().map(x=>x.title));assert.equal(await page.locator('#bulletinTranscript li').count(),expected.length);
-if(expected.length){assert.equal(await page.locator('#bulletinHeadline').textContent(),expected[0]);if(expected.length>1){await page.locator('#bulletinNext').click();assert.equal(await page.locator('#bulletinHeadline').textContent(),expected[1]);await page.locator('#bulletinPrev').click();assert.equal(await page.locator('#bulletinHeadline').textContent(),expected[0]);}}
-await page.locator('#bulletinCategory').selectOption('interiors');assert.equal(await page.locator('#bulletinRead').isDisabled(),true);assert.equal(await page.locator('#bulletinTranscript li').count(),0);
-await page.locator('#bulletinCategory').selectOption('');await page.locator('#bulletinStage').screenshot({path:'site-preview/media-studio-'+viewport.width+'.png'});assert.equal(await page.locator('#mediaSources a').count(),11);assert.equal(await page.locator('#mediaEditorialCards article').count(),3);assert.equal(await page.locator('#tvChannelGrid a').count(),7);assert.equal(await page.locator('#tvCategory option').count(),4);await page.locator('#tvCategory').selectOption('robotics');await page.locator('#tvSubmit').click();assert.equal(await page.locator('#enquiryPanel').isVisible(),true);await page.locator('#enquiryClose').click();assert.equal(await page.locator('#mediaPressDirectory a').count(),5);await page.locator('#mediaEditorialCards summary').first().click();assert.equal(await page.locator('#mediaEditorialCards details').first().getAttribute('open'),'');await page.locator('#mediaCategory').selectOption('interiors');assert.equal(await page.locator('#mediaEmpty').isVisible(),true);await page.locator('#lang').selectOption('0');assert.match(await page.locator('#mediaPage h1').textContent(),/BERGER MEDIA/);for(const id of ["DENTAL_PROFIT","DENTAL_CONTROL","AUTO_CONTROL","AUTO_DESIGN","BUSINESS_CONTROL","TENDER","TRADE","BUILD_PRO","OFFICE","EXPO_SYSTEM"]){await page.goto(new URL('demo/'+id+'.html',url).href);assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'noindex,follow');assert.equal(await page.locator('script').count(),0);assert.equal(await page.locator('a[href="../index.html"]').count(),2);}await page.route('**/enquiry.php',async route=>{if(route.request().method()==='GET')await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({available:true,operator:'Synthetic operator',policy:'test-1',policy_url:'https://berger-global.com/policy',retention_days:90})});else{const v=route.request().postDataJSON();assert.equal(v.email,'test@example.invalid');assert.equal(v.consent,true);assert.match(v.request_key,/^[a-f0-9]{32}$/);await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({ok:true,id:'b'.repeat(32)})});}});
-await page.goto(url+'?portal=1');await page.locator('#intakeForm').waitFor();await page.locator('#intakeEmail').fill('test@example.invalid');await page.locator('#intakeMessage').fill('Synthetic enquiry');await page.locator('#intakeConsent').check();await page.locator('#intakeSend').click();await page.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('b'.repeat(32)));assert.deepEqual(errors,[]);await page.close();
-}}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { chromium } = require('playwright');
+const root = path.resolve(__dirname,'..');
+const output = path.join(root,'site-preview');
+fs.mkdirSync(output,{recursive:true});
+const mime={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon'};
+const server=http.createServer((req,res)=>{
+ let pathname=new URL(req.url,'http://localhost').pathname;
+ if(pathname==='/market-api.php'){res.writeHead(404,{'Content-Type':'application/json'});return res.end('{}')}
+ if(pathname==='/')pathname='/index.html';
+ const file=path.resolve(root,'.'+pathname);
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('Not found')}
+ res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(res);
+});
+(async()=>{ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_BIN?{executablePath:process.env.CHROMIUM_BIN}:{}),args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:960}}); const errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));
+ await page.goto(url);await page.locator('.industry').first().waitFor();
+ assert.equal(await page.locator('.industry').count(),10);
+ assert.equal(await page.locator('.product').count(),8);
+ await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
+ await page.locator('#allCats').click();
+ assert.equal(await page.locator('[data-cid]').count(),70);
+ await page.locator('#searchQuery').fill('xxxxxxxxxxx');
+ assert.equal(await page.locator('.product').count(),0);
+ await page.locator('#resetFilters').click();
+ assert.equal(await page.locator('.product').count(),8);
+ await page.locator('[data-favorite]').first().click();await page.locator('#savedTab').click();
+ assert.equal(await page.locator('.product').count(),1);
+ await page.locator('#allTab').click();await page.locator('[data-detail]').first().click();
+ await page.locator('#rfq').waitFor();await page.locator('#closeModal').click();
+ await page.locator('#lang').selectOption('en');assert.equal(await page.locator('html').getAttribute('lang'),'en');
+ await page.locator('#lang').selectOption('zh');assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ await page.locator('#lang').selectOption('ru');
+ await page.locator('[data-add]').first().click();
+ await page.locator('[name=title]').fill('Synthetic test product');
+ await page.locator('[name=company]').fill('Test supplier');
+ await page.locator('[name=country]').fill('Test country');
+ await page.locator('[name=cat]').selectOption('industrial-robots');
+ await page.locator('[name=desc]').fill('Synthetic QA description');
+ await page.locator('button[value=draft]').click();
+ await page.locator('.draft h3').filter({hasText:'Synthetic test product'}).waitFor();
+ assert.equal(await page.locator('#signup').count(),0);
+ await page.locator('#closeModal').click();
+ await page.goto(url+'?showcase=pudu&lang=en');
+ await page.locator('#modal[open]').waitFor();assert.match(await page.locator('#modalTitle').innerText(),/PUDU/);
+ await page.locator('#closeModal').click();
+ assert.deepEqual(errors,[]);
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ await mobile.goto(url);await mobile.locator('.industry').first().waitFor();
+ assert.equal(await mobile.locator('.industry').count(),10);
+ assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth+1),'mobile page overflows');
+ await mobile.screenshot({path:path.join(output,'mobile.png'),fullPage:true});
+ console.log('PASS: 70 categories, 8 examples, search, favourites, details, 3 languages, local draft, PUDU and mobile layout.');
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});

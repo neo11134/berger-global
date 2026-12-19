@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://berger-global.com/</loc></url>
-  <url><loc>https://berger-global.com/expo.html</loc></url>
-  <url><loc>https://berger-global.com/?media=1</loc></url>
-  <url><loc>https://berger-global.com/?direction=global</loc></url>
-  <url><loc>https://berger-global.com/?direction=global-expo</loc></url>
-  <url><loc>https://berger-global.com/?direction=ai</loc></url>
-  <url><loc>https://berger-global.com/?direction=ai-automotive</loc></url>
-  <url><loc>https://berger-global.com/?direction=ai-architecture</loc></url>
-  <url><loc>https://berger-global.com/?direction=home</loc></url>
-  <url><loc>https://berger-global.com/?direction=engineering</loc></url>
-  <url><loc>https://berger-global.com/?direction=tender</loc></url>
+  <url><loc>https://berger-global.com/?lang=en</loc></url>
+  <url><loc>https://berger-global.com/?lang=zh</loc></url>
 </urlset>
