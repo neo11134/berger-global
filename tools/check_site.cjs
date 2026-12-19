@@ -21,12 +21,18 @@ const server=http.createServer((req,res)=>{
  try{
  const page=await browser.newPage({viewport:{width:1440,height:960}}); const errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
- await page.goto(url);await page.locator('.industry').first().waitFor();
- assert.equal(await page.locator('.industry').count(),10);
- assert.equal(await page.locator('.product').count(),11);
+ await page.goto(url);await page.locator('.home-route').first().waitFor();
+ assert.equal(await page.locator('.home-route:visible').count(),3);assert.match(await page.title(),/^BERGER GLOBAL —/);assert.equal(await page.locator('.header .brand-title').textContent(),'BERGER GLOBAL');assert.equal(await page.locator('.hero-factory').count(),1);assert.equal(await page.locator('.hero-ship').count(),0);assert.equal(await page.locator('.spark').count(),10);assert.equal(await page.locator('.industry:visible,.product:visible').count(),0);
  await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+30),'desktop home overly tall');
+ await page.locator('.home-route[href="#industries"]').click();await page.locator('.industry').first().waitFor();
+ assert.equal(await page.locator('.industry').count(),10);assert.equal(new Set(await page.locator('.industry img').evaluateAll(imgs=>imgs.map(x=>x.getAttribute('src')))).size,10);
+ assert.equal(await page.locator('.product').count(),11);
+ await page.screenshot({path:path.join(output,'industries.png'),fullPage:true});
  await page.locator('#allCats').click();
  assert.equal(await page.locator('[data-cid]').count(),70);
+ await page.locator('[data-cid="industrial-robots"]').click();await page.locator('#catalog').waitFor();assert.equal(await page.locator('#categorySelect').inputValue(),'industrial-robots');
+ await page.locator('#resetFilters').click();
  await page.locator('#searchQuery').fill('xxxxxxxxxxx');
  assert.equal(await page.locator('.product').count(),0);
  await page.locator('#resetFilters').click();
@@ -43,7 +49,9 @@ const server=http.createServer((req,res)=>{
  await page.locator('#lang').selectOption('en');assert.equal(await page.locator('html').getAttribute('lang'),'en');
  await page.locator('#lang').selectOption('zh');assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
  await page.locator('#lang').selectOption('ru');
- await page.locator('[data-add]').first().click();
+ await page.locator('.nav a[href="#suppliers"]').click();await page.locator('#suppliers').waitFor();
+ assert.equal(await page.locator('#catalog').isVisible(),false);
+ await page.locator('#suppliers [data-add]').first().click();
  await page.locator('[name=title]').fill('Synthetic test product');
  await page.locator('[name=company]').fill('Test supplier');
  await page.locator('[name=country]').fill('Test country');
@@ -58,10 +66,17 @@ const server=http.createServer((req,res)=>{
  await page.locator('#closeModal').click();
  assert.deepEqual(errors,[]);
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
- await mobile.goto(url);await mobile.locator('.industry').first().waitFor();
- assert.equal(await mobile.locator('.industry').count(),10);
+ await mobile.goto(url);await mobile.locator('.home-route').first().waitFor();
+ assert.equal(await mobile.locator('.industry:visible,.product:visible').count(),0);
+ assert.ok(await mobile.evaluate(()=>document.documentElement.scrollHeight<1200),'mobile home overly tall');
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth+1),'mobile page overflows');
  await mobile.screenshot({path:path.join(output,'mobile.png'),fullPage:true});
- console.log('PASS: 70 categories, 11 official models, search, favourites, details, 3 languages, local draft, PUDU and mobile layout.');
+ await mobile.locator('#heroInput').fill('Jiangsong');await mobile.locator('#heroSearch button').click();await mobile.locator('#catalog').waitFor();assert.equal(await mobile.locator('.product:visible').count(),5);
+ await mobile.locator('.header .brand').click();await mobile.locator('.home-route').first().waitFor();assert.equal(await mobile.locator('.product:visible').count(),0);
+ await mobile.goBack();await mobile.locator('#catalog').waitFor();
+ await page.route(u=>u.pathname==='/market-api.php'&&u.searchParams.get('action')==='state',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({enabled:true,owner_only:true,profile:null,products:[]})}));
+ await page.goto(url+'?owner=1');await page.locator('#signin').waitFor();assert.equal(await page.locator('#signup').count(),0);await page.locator('#signin').click();await page.locator('#authForm').waitFor();assert.equal(await page.locator('input[name=password]').getAttribute('type'),'password');
+ await page.locator('#closeModal').click();
+ console.log('PASS: compact home, independent sections, browser history, owner sign-in, 70 categories, 11 official models, search, favourites, details, 3 languages, local draft, PUDU and mobile layout.');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
