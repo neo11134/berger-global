@@ -34,4 +34,29 @@ with tempfile.TemporaryDirectory() as td:
   call('dashboard',status=401,auth=False)
   call('logout');call('dashboard',status=401)
   print('PASS: closed owner pilot; correct login, unauthenticated denial, origin checks, no registration or publication, logout.')
+  # Activate ONLY on this isolated synthetic database. Test roles and visibility.
+  call('rfq',{},403)
+  call('login',{'login':'admin','password':pw});admin_cookie=cookie
+  version=call('state')['version'];call('activate',{'version':version},409)
+  call('activate',dict(version=version,documents=True,storage=True,notice=True,security=True));assert not call('state')['owner_only']
+  cookie=''
+  reg=dict(login='factory',password=pw,company='Synthetic Equipment',email='factory@example.invalid',country='Test country',website='https://example.invalid',consent=True,terms=True,version=version)
+  call('register',{**reg,'consent':False},400)
+  assert call('register',reg)['profile']['supplier_status']=='pending';factory_cookie=cookie
+  product=dict(title='Synthetic CNC',cat='cnc',country='Test country',desc='Synthetic product',rights=True,price='',moq='',website='https://example.invalid')
+  (state/'categories.json').write_text('["cnc"]')
+  call('submit',product,403);call('dashboard');call('moderate',{},403)
+  # Separate browser/session for the second company and the administrator.
+  cookie='';call('register',{**reg,'login':'factory2','email':'second@example.invalid'});factory2_cookie=cookie
+  cookie=admin_cookie;all_sup=call('dashboard')['suppliers'];assert len(all_sup)==2
+  factory_id=next(x['id'] for x in all_sup if x['login']=='factory');call('review_supplier',dict(id=factory_id,status='approved'))
+  cookie=factory_cookie;assert call('state')['profile']['supplier_status']=='approved';item_id=call('submit',product)['id'];assert not call('state')['products'];assert len(call('dashboard')['items'])==1
+  cookie=factory2_cookie;assert not call('dashboard')['items'];call('preview',dict(id=item_id),404);call('moderate',dict(id=item_id,status='published'),403)
+  cookie=admin_cookie;assert len(call('dashboard')['items'])==1;call('moderate',dict(id=item_id,status='published'));assert call('state')['products'][0]['title']=='Synthetic CNC'
+  cookie='';request=dict(product='Synthetic CNC',details='Synthetic enquiry',company='Synthetic Buyer',email='buyer@example.invalid',country='Test country',consent=True,version=version)
+  call('rfq',{**request,'consent':False},400);rfq=call('rfq',request)['id'];assert call('state')['profile'] is None
+  call('dashboard',status=401,auth=False);cookie=factory_cookie;assert not call('dashboard')['requests']
+  cookie=admin_cookie;assert call('dashboard')['requests'][0]['id']==rfq;call('rfq_status',dict(id=rfq,status='processing'));call('rfq_status',dict(id=rfq,status='closed'));call('purge_rfq',dict(id=rfq));assert not call('dashboard')['requests']
+  call('review_supplier',dict(id=factory_id,status='suspended'));assert not call('state')['products'];call('pause');assert call('state')['owner_only'];call('rfq',request,403)
+  print('PASS: activation confirmation, separate consent, supplier approval, private dashboard, listing isolation, moderation, enquiry intake, pause.')
  finally:server.terminate();server.wait(timeout=10)
