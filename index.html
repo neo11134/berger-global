@@ -76,24 +76,24 @@ body:has(#home:not([hidden])) .site-pages{display:flex;flex-direction:column}
 .doc-links{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:13px}.doc-links a{color:var(--accent,#56182b);text-decoration:underline;text-underline-offset:3px}.checkline{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.55;margin:12px 0}.checkline input{flex:0 0 auto;width:18px!important;height:18px;margin:2px 0 0;accent-color:#56182b}.dashboard-section{padding:18px 0;border-bottom:1px solid #e6ddd9}.dashboard-section h3{display:flex;align-items:center;gap:10px;margin-bottom:12px}.dash-count,.dash-state{font-size:12px;font-weight:600;background:#f1eaec;color:#56182b;padding:4px 9px;border-radius:20px}.dash-entry{border:1px solid #dfd6d3;border-radius:12px;padding:13px;margin:10px 0;background:#fff}.dash-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.dash-top strong{overflow-wrap:anywhere}.dash-entry p{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.dash-entry details{font-size:14px}.dash-entry summary{cursor:pointer;color:#56182b}.review-photo{max-width:100%;max-height:300px;object-fit:contain;margin-top:12px;border-radius:8px}.dashboard-section .form-actions{margin-top:12px}.dash-entry .form-actions{flex-wrap:wrap}.dash-state{flex-shrink:0}@media(max-width:480px){.dash-top{flex-wrap:wrap}.doc-links{display:grid}.dash-entry .btn{min-height:42px}}
 
 /* A single transparent supplier plan, with billing not yet enabled. */
-.supplier-plan{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);max-width:980px;background:#fff;border:1px solid #e4dce0;border-radius:12px;overflow:hidden;box-shadow:0 12px 36px #1722290b;margin:0 0 18px}
-.plan-price-panel{background:linear-gradient(145deg,#172229,#293a43);color:#fff;padding:clamp(23px,3vw,40px);display:flex;flex-direction:column;justify-content:center;min-width:0}
-.plan-price-panel h3{font-size:clamp(17px,2vw,22px);font-weight:600;line-height:1.35;color:#f1ddba}
+.supplier-plan{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);max-width:980px;background:#fff;border:1px solid #e4dce0;border-radius:12px;overflow:hidden;box-shadow:0 12px 36px #3714210b;margin:0 0 18px}
+.plan-price-panel{background:var(--wine);color:#fff;padding:clamp(23px,3vw,40px);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.plan-price-panel h3{font-size:clamp(17px,2vw,22px);font-weight:600;line-height:1.35;color:#fff}
 .plan-price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:15px 0 7px;line-height:1.08}
 .plan-price strong{font-size:clamp(34px,4.2vw,56px);font-weight:700;letter-spacing:-.045em;white-space:nowrap}
-.plan-price span{font-size:16px;color:#e5e9e9;white-space:nowrap}
-.plan-price-panel>p{color:#e8eded;font-size:15px}
+.plan-price span{font-size:16px;color:#f3e5e9;white-space:nowrap}
+.plan-price-panel>p{color:#f3e5e9;font-size:15px}
 .plan-actions{display:grid;gap:8px;margin:24px 0 12px}
-.plan-actions .btn{min-height:50px;border-color:#d6b98c;background:#d6b98c;color:#172229;font-weight:700;text-align:center;white-space:normal}
-.plan-actions .btn:hover{background:#e8ce9f;border-color:#e8ce9f}
+.plan-actions .btn{min-height:50px;border-color:#fff;background:#fff;color:var(--wine);font-weight:700;text-align:center;white-space:normal}
+.plan-actions .btn:hover{background:#f5ecef;border-color:#f5ecef}
 .plan-actions .btn[hidden]{display:none!important}
-.plan-price-panel .plan-payment-note{font-size:12px;color:#e2e8e8;line-height:1.55}
+.plan-price-panel .plan-payment-note{font-size:12px;color:#f3e5e9;line-height:1.55}
 .plan-benefits{padding:clamp(23px,3vw,40px);min-width:0;display:flex;flex-direction:column;justify-content:center}
 .plan-benefits h3{font-size:20px;margin:0 0 13px}
 .plan-benefits ul{display:grid;gap:13px;margin:0;padding:0;list-style:none}
 .plan-benefits li{position:relative;padding-left:23px;font-size:15px;line-height:1.45}
-.plan-benefits li:before{content:'✓';position:absolute;left:1px;color:#56182b;font-weight:700}
-.plan-buyers{border-top:1px solid #e4dce0;margin:20px 0 0;padding-top:13px;color:#53636b;font-size:13px}
+.plan-benefits li:before{content:'✓';position:absolute;left:1px;color:var(--wine);font-weight:700}
+.plan-buyers{border-top:1px solid #e4dce0;margin:20px 0 0;padding-top:13px;color:var(--muted);font-size:13px}
 @media(max-width:680px){.supplier-plan{grid-template-columns:minmax(0,1fr)}.plan-price-panel,.plan-benefits{padding:22px}.plan-price strong{font-size:40px}.plan-price span{font-size:15px}.plan-actions{margin-top:19px}.plan-benefits li{font-size:14px}.plan-benefits ul{gap:9px}.plan-benefits h3{font-size:18px}}
 @media(max-width:360px){.plan-price strong{font-size:32px}.plan-price-panel,.plan-benefits{padding:17px}}
 </style></head>
