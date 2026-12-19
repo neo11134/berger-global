@@ -23,14 +23,19 @@ const server=http.createServer((req,res)=>{
  page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);await page.locator('.industry').first().waitFor();
  assert.equal(await page.locator('.industry').count(),10);
- assert.equal(await page.locator('.product').count(),8);
+ assert.equal(await page.locator('.product').count(),11);
  await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
  await page.locator('#allCats').click();
  assert.equal(await page.locator('[data-cid]').count(),70);
  await page.locator('#searchQuery').fill('xxxxxxxxxxx');
  assert.equal(await page.locator('.product').count(),0);
  await page.locator('#resetFilters').click();
- assert.equal(await page.locator('.product').count(),8);
+ assert.equal(await page.locator('.product').count(),11);
+ await page.locator('#searchQuery').fill('Jiangsong');assert.equal(await page.locator('.product').count(),5);
+ await page.locator('#searchQuery').fill('MEFERI');assert.equal(await page.locator('.product').count(),6);
+ await page.locator('#resetFilters').click();
+ assert.ok(await page.locator('#countrySelect option[value=China]').count());
+ assert.equal(await page.locator('.product .flag').filter({hasText:'Из каталога производителя'}).count(),11);
  await page.locator('[data-favorite]').first().click();await page.locator('#savedTab').click();
  assert.equal(await page.locator('.product').count(),1);
  await page.locator('#allTab').click();await page.locator('[data-detail]').first().click();
@@ -57,6 +62,6 @@ const server=http.createServer((req,res)=>{
  assert.equal(await mobile.locator('.industry').count(),10);
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth+1),'mobile page overflows');
  await mobile.screenshot({path:path.join(output,'mobile.png'),fullPage:true});
- console.log('PASS: 70 categories, 8 examples, search, favourites, details, 3 languages, local draft, PUDU and mobile layout.');
+ console.log('PASS: 70 categories, 11 official models, search, favourites, details, 3 languages, local draft, PUDU and mobile layout.');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
