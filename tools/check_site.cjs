@@ -22,7 +22,7 @@ const server=http.createServer((req,res)=>{
  const page=await browser.newPage({viewport:{width:1440,height:960}}); const errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);await page.locator('.home-route').first().waitFor();
- assert.equal(await page.locator('.home-route:visible').count(),3);assert.match(await page.title(),/^BERGER GLOBAL —/);assert.equal(await page.locator('.header .brand-title').textContent(),'BERGER GLOBAL');assert.equal(await page.locator('.hero-factory').count(),1);assert.equal(await page.locator('.hero-ship').count(),0);assert.equal(await page.locator('.spark').count(),10);assert.equal(await page.locator('.industry:visible,.product:visible').count(),0);
+ assert.equal(await page.locator('.home-route:visible').count(),3);assert.match(await page.title(),/^BERGER GLOBAL —/);assert.equal(await page.locator('.header .brand-title').textContent(),'BERGER GLOBAL');assert.equal(await page.locator('.hero-vehicle-image').count(),1);assert.equal(await page.locator('.hero-ship').count(),0);assert.equal(await page.locator('.spark').count(),0);assert.equal(await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).animationName),'heroDrive');const transformBefore=await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).transform);await page.waitForTimeout(1000);assert.notEqual(await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).transform),transformBefore,'robot moves');await page.locator('#heroMotion').click();assert.equal(await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).animationPlayState),'paused');await page.locator('#heroMotion').click();assert.equal(await page.locator('.industry:visible,.product:visible').count(),0);
  await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+30),'desktop home overly tall');
  await page.locator('.home-route[href="#industries"]').click();await page.locator('.industry').first().waitFor();
@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('#searchQuery').fill('Jiangsong');assert.equal(await page.locator('.product').count(),5);
  await page.locator('#searchQuery').fill('MEFERI');assert.equal(await page.locator('.product').count(),6);
  await page.locator('#resetFilters').click();
- assert.ok(await page.locator('#countrySelect option[value=China]').count());
+ assert.ok(await page.locator('#countrySelect option[value=China]').count());assert.ok(await page.locator('#countrySelect option').count()>=49);assert.equal(await page.locator('#countrySelect option[value=China]').innerText(),'Китай');await page.locator('#countrySelect').selectOption('Germany');assert.equal(await page.locator('.product').count(),0);assert.match(await page.locator('.empty h3').innerText(),/Пока нет товаров из этой страны/);await page.locator('#countrySelect').selectOption('China');assert.equal(await page.locator('.product').count(),11);await page.locator('#resetFilters').click();
  assert.equal(await page.locator('.product .flag').filter({hasText:'Из каталога производителя'}).count(),11);
  await page.locator('[data-favorite]').first().click();await page.locator('#savedTab').click();
  assert.equal(await page.locator('.product').count(),1);
