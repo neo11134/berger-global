@@ -19,7 +19,8 @@ const server=http.createServer((req,res)=>{
  const url='http://127.0.0.1:'+server.address().port+'/';
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_BIN?{executablePath:process.env.CHROMIUM_BIN}:{}),args:['--no-sandbox']});
  try{
- const page=await browser.newPage({viewport:{width:1440,height:960}}); const errors=[];
+ const setupMarkets=async p=>{await p.route('https://www.cbr-xml-daily.ru/daily_json.js',r=>r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({Date:'2026-12-19T11:30:00+03:00',Valute:{USD:{Nominal:1,Value:80,Previous:79},EUR:{Nominal:1,Value:96,Previous:97},CNY:{Nominal:1,Value:12,Previous:12}}})}));await p.route('https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js',r=>r.fulfill({contentType:'application/javascript',body:"document.querySelector('.tradingview-widget-container__widget').textContent='TEST QUOTE WIDGET'"}));};
+ const page=await browser.newPage({viewport:{width:1440,height:960}});await setupMarkets(page);const errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url);await page.locator('.home-route').first().waitFor();
  assert.equal(await page.locator('.home-route:visible').count(),3);assert.match(await page.title(),/^BERGER GLOBAL —/);assert.equal(await page.locator('.header .brand-title').textContent(),'BERGER GLOBAL');assert.equal(await page.locator('.hero-vehicle-image').count(),1);assert.equal(await page.locator('.hero-ship').count(),0);assert.equal(await page.locator('.spark').count(),0);assert.equal(await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).animationName),'heroDrive');const transformBefore=await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).transform);await page.waitForTimeout(1500);assert.notEqual(await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).transform),transformBefore,'robot moves');await page.locator('#heroMotion').click();assert.equal(await page.locator('.hero-vehicle').evaluate(x=>getComputedStyle(x).animationPlayState),'paused');await page.locator('#heroMotion').click();assert.equal(await page.locator('.industry:visible,.product:visible').count(),0);
@@ -34,6 +35,8 @@ const server=http.createServer((req,res)=>{
  await page.locator('.hero-vehicle').evaluate(x=>{const a=x.getAnimations()[0];a.play();});
  await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+30),'desktop home overly tall');
+ await page.locator('#marketToggle').click();await page.locator('#marketPanel').waitFor();await page.locator('[data-currency=USD] .market-value').filter({hasText:'80,00'}).waitFor();assert.match(await page.locator('[data-currency=EUR] .market-delta').innerText(),/−/);assert.match(await page.locator('#marketDate').innerText(),/19.12.2026/);assert.equal(await page.locator('#marketWidget iframe').count(),1);assert.ok((await page.locator('#marketWidget iframe').getAttribute('sandbox')).includes('allow-scripts'));assert.ok(!(await page.locator('#marketWidget iframe').getAttribute('sandbox')).includes('allow-same-origin'));assert.equal(await page.locator('.market-links a').count(),4);await page.screenshot({path:path.join(output,'markets-desktop.png'),fullPage:false});await page.keyboard.press('Escape');assert.equal(await page.locator('#marketPanel').isVisible(),false);assert.equal(await page.locator('#marketToggle').getAttribute('aria-expanded'),'false');
+ await page.locator('#lang').selectOption('en');assert.equal(await page.locator('#marketToggleText').innerText(),'Markets');await page.locator('#lang').selectOption('ru');
  await page.locator('.home-route[href="#industries"]').click();await page.locator('.industry').first().waitFor();
  assert.equal(await page.locator('.industry').count(),10);assert.equal(new Set(await page.locator('.industry img').evaluateAll(imgs=>imgs.map(x=>x.getAttribute('src')))).size,10);
  assert.equal(await page.locator('.product').count(),11);
@@ -94,7 +97,8 @@ const server=http.createServer((req,res)=>{
  await page.locator('#closeModal').click();
  assert.deepEqual(errors,[]);
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
- await mobile.goto(url);await mobile.locator('.home-route').first().waitFor();
+ await setupMarkets(mobile);await mobile.goto(url);await mobile.locator('.home-route').first().waitFor();
+ await mobile.locator('#marketToggle').click();await mobile.locator('#marketPanel').waitFor();await mobile.locator('[data-currency=CNY] .market-value').filter({hasText:'12,00'}).waitFor();assert.ok(await mobile.locator('#marketPanel').evaluate(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1}),'market panel fits mobile');await mobile.screenshot({path:path.join(output,'markets-mobile.png'),fullPage:false});await mobile.locator('#marketClose').click();assert.equal(await mobile.locator('#marketPanel').isVisible(),false);
  assert.equal(await mobile.locator('.industry:visible,.product:visible').count(),0);
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollHeight<1200),'mobile home overly tall');
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth+1),'mobile page overflows');

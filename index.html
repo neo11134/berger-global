@@ -126,12 +126,24 @@ body:has(#home:not([hidden])) .site-pages{display:flex;flex-direction:column}
 @media(max-width:800px){.compact-hero:after{background:linear-gradient(90deg,rgba(17,14,18,.84),rgba(24,18,23,.60) 62%,rgba(24,18,23,.21))}.hero-motion{width:34px;height:34px;right:12px;top:11px}}
 @media(max-width:480px){.compact-hero .wrap{padding-bottom:105px;min-height:411px}.hero-stage{right:-2%}.compact-hero:after{background:linear-gradient(180deg,rgba(15,13,16,.72) 0%,rgba(23,18,22,.62) 57%,rgba(23,18,22,.16) 85%,rgba(23,18,22,.22) 100%)}.hero-motion{top:7px;right:9px}.hero-drive{animation-duration:16s}}
 @media(prefers-reduced-motion:reduce){.hero-vehicle,.hero-headlights,.hero-ambient,.hero-sun,.hero-sunbeams,.hero-floor-light,.hero-facility-lights{animation:none!important}.hero-vehicle{transform:translate(-3.918495%,-6.447689%) scale(0.7)!important}.hero-motion{display:none}}
+
+/* Financial markets: a nonblocking, corner-mounted panel in the existing header. */
+.market-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 11px;background:#fff;color:var(--wine);border:1px solid #d5c6cb;border-radius:4px;white-space:nowrap;font-size:13px;font-weight:650}
+.market-toggle svg{width:18px;height:18px;flex-shrink:0}.market-toggle:hover,.market-toggle[aria-expanded=true]{background:#f4eef0;border-color:var(--wine)}
+.market-quick{font-size:11px;font-variant-numeric:tabular-nums;font-weight:500;line-height:1.2;color:#6b535b;padding-left:7px;border-left:1px solid #e6dce0}
+.market-quick:empty{display:none}
+.market-panel{position:absolute;z-index:25;top:calc(100% + 6px);right:max(12px,calc((100vw - 1392px)/2 + 40px));width:min(374px,calc(100vw - 24px));max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);overflow:auto;background:#fff;border:1px solid #e3d8dc;border-radius:9px;box-shadow:0 12px 40px #23151f26;color:#282228;font-size:13px;overscroll-behavior:contain}
+.market-panel[hidden]{display:none!important}.market-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px 13px;border-bottom:1px solid #ebe4e6;background:#faf7f8}
+.market-panel-head h2{font-size:17px;font-weight:650;color:#56182b;line-height:1.2}.market-panel-close{border:0;background:transparent;color:#704d59;font-size:23px;line-height:1;width:32px;height:32px;padding:0;border-radius:4px}.market-panel-close:hover{background:#eee3e7}
+.market-section{padding:12px 16px}.market-section+.market-section{border-top:1px solid #eee6e8}.market-section-title{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.market-section h3{font-size:13px;color:#4f4148;line-height:1.3}.market-date{font-size:11px;color:#777077;text-align:right}
+.market-rates{width:100%;border-collapse:collapse;margin:8px 0 0;font-variant-numeric:tabular-nums}.market-rates td{padding:9px 0;border-bottom:1px solid #f1ebed;vertical-align:middle}.market-rates tr:last-child td{border-bottom:0}.market-rates td:nth-child(2){font-weight:650;text-align:right;white-space:nowrap}.market-rates td:nth-child(3){font-size:12px;text-align:right;width:70px;white-space:nowrap;color:#746a70}.market-rates td.up{color:#23704c}.market-rates td.down{color:#a03943}.market-rates strong{color:#38232c;font-size:13px}.market-rates small{display:block;color:#85777d;font-size:10px;font-weight:400}.market-note{color:#81737a;font-size:10px;line-height:1.5;margin:7px 0 0}.market-note a,.market-source a{color:#663044;text-decoration:underline;text-underline-offset:2px}.market-status{color:#81737a;font-size:11px;margin-top:8px}.market-status:empty{display:none}.market-source{font-size:10px;line-height:1.6;color:#766a70;margin-top:4px}.market-widget{height:216px;margin-top:10px;border:1px solid #eee6e8;border-radius:5px;overflow:hidden}.market-widget iframe{height:100%;width:100%;display:block;border:0;background:#fff}.market-links{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 2px}.market-links a{font-size:11px;color:#632338;border:1px solid #e6d9df;background:#faf6f7;padding:5px 8px;border-radius:3px}.market-links a:hover{background:#f1e7eb}
+@media(max-width:1180px){.market-quick{display:none}}@media(max-width:800px){.market-panel{right:12px;max-height:calc(100dvh - 128px)}.market-toggle{min-height:36px;padding:6px 9px}}@media(max-width:480px){.market-toggle{width:35px;min-height:36px;padding:0}.market-toggle-label{display:none}.header .controls{gap:6px}.market-panel{right:8px;width:calc(100vw - 16px)}.market-panel-head{padding:10px 12px}.market-section{padding:11px 12px}}@media(max-width:360px){.header .controls{gap:4px}.market-toggle{width:31px}.market-toggle svg{width:16px;height:16px}.lang{max-width:49px}.header .wrap{padding-inline:10px;gap:5px}.header .brand{gap:4px}.header .brand-logo{width:30px}.header .brand-title{font-size:12px}.header .controls #accountBtn{padding-inline:6px}.lang{max-width:44px}}
 </style></head>
 <body><header class="header"><div class="wrap">
 <a class="brand" href="#home" aria-label="BERGER GLOBAL"><svg class="brand-logo" viewBox="12 0 62 35" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 29a25 25 0 0 1 50 0M18 29h50M25 14h36M20 22h46M43 4c-10 6-14 15-14 25M43 4c10 6 14 15 14 25M43 4v25"/></svg><div><div class="brand-title">BERGER GLOBAL</div><div class="brand-sub">INDUSTRIAL MARKETPLACE</div></div></a>
 <nav class="nav" aria-label="Navigation"><a href="#industries" data-i="industries">Отрасли</a><a href="#catalog" data-i="catalog">Каталог</a><a href="#suppliers" data-i="suppliers">Поставщикам</a></nav>
-<div class="controls"><select id="lang" class="lang" aria-label="Language"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select><button class="btn outline small" id="accountBtn" data-i="account">Кабинет</button></div></div>
-<div class="mobile-nav"><a href="#industries" data-i="industries">Отрасли</a><a href="#catalog" data-i="catalog">Каталог</a><a href="#suppliers" data-i="suppliers">Поставщикам</a></div></header>
+<div class="controls"><button type="button" class="market-toggle" id="marketToggle" aria-expanded="false" aria-controls="marketPanel" aria-label="Финансовая биржа" title="Финансовая биржа"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18M5 15l4-4 4 2 6-7m0 0h-4m4 0v4"/></svg><span class="market-toggle-label" id="marketToggleText">Биржа</span><span class="market-quick" id="marketQuick"></span></button><select id="lang" class="lang" aria-label="Language"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select><button class="btn outline small" id="accountBtn" data-i="account">Кабинет</button></div></div>
+<div class="mobile-nav"><a href="#industries" data-i="industries">Отрасли</a><a href="#catalog" data-i="catalog">Каталог</a><a href="#suppliers" data-i="suppliers">Поставщикам</a></div><section id="marketPanel" class="market-panel" role="region" aria-labelledby="marketTitle" hidden><div class="market-panel-head"><h2 id="marketTitle">Финансовая биржа</h2><button class="market-panel-close" id="marketClose" type="button" aria-label="Закрыть">×</button></div><div class="market-section"><div class="market-section-title"><h3 id="marketCurrencyTitle">Курсы ЦБ РФ</h3><span class="market-date" id="marketDate"></span></div><table class="market-rates" aria-labelledby="marketCurrencyTitle"><tbody><tr data-currency="USD"><td><strong>USD / RUB</strong><small data-market-label="usd">Доллар США</small></td><td class="market-value">—</td><td class="market-delta">—</td></tr><tr data-currency="EUR"><td><strong>EUR / RUB</strong><small data-market-label="eur">Евро</small></td><td class="market-value">—</td><td class="market-delta">—</td></tr><tr data-currency="CNY"><td><strong>CNY / RUB</strong><small data-market-label="cny">Китайский юань</small></td><td class="market-value">—</td><td class="market-delta">—</td></tr></tbody></table><p id="marketStatus" class="market-status" role="status"></p><p class="market-note"><span id="marketCurrencyNote">Официальный курс за 1 единицу валюты, не биржевая цена.</span> <a href="https://www.cbr.ru/currency_base/daily/" target="_blank" rel="noopener noreferrer" id="marketCbr">ЦБ РФ</a> · <a href="https://www.cbr-xml-daily.ru/" target="_blank" rel="noopener noreferrer" id="marketApi">Курсы валют, API</a></p></div><div class="market-section"><div class="market-section-title"><h3 id="marketCommodityTitle">Мировые рынки</h3><span class="market-date">USD</span></div><div class="market-widget" id="marketWidget"></div><div class="market-links"><a href="https://www.tradingview.com/symbols/UKOIL/" target="_blank" rel="noopener noreferrer" data-market-label="oil">Brent</a><a href="https://www.tradingview.com/symbols/GOLD/" target="_blank" rel="noopener noreferrer" data-market-label="gold">Золото</a><a href="https://www.tradingview.com/symbols/SILVER/" target="_blank" rel="noopener noreferrer" data-market-label="silver">Серебро</a><a href="https://www.tradingview.com/symbols/COMEX-HG1%21/" target="_blank" rel="noopener noreferrer" data-market-label="copper">Медь</a></div><p class="market-note" id="marketDelay">Котировки TradingView: индикативные цены и фьючерсы. Возможна задержка; актуальность зависит от рынка.</p></div></section></header>
 <main class="site-pages" id="main">
 <section id="home" class="hero compact-hero" data-page="home"><div class="hero-scenes" aria-hidden="true"><div class="hero-stage"><div class="hero-sun"></div><div class="hero-sunbeams"></div><div class="hero-floor-light"></div><div class="hero-facility-lights"></div><div class="hero-ambient"></div><div class="hero-vehicle"><div class="hero-vehicle-reflection"><div class="hero-reflection-image"></div></div><div class="hero-vehicle-shadow"></div><div class="hero-contact-shadow"></div><div class="hero-ground-light"></div><div class="hero-vehicle-image"></div><div class="hero-headlights"></div></div></div></div><button type="button" class="hero-motion" id="heroMotion" aria-label="Приостановить анимацию" aria-pressed="false" title="Приостановить анимацию"><span aria-hidden="true"></span></button><div class="wrap"><div class="hero-copy"><p class="eyebrow" data-i="homeKicker">МЕЖДУНАРОДНЫЙ B2B-МАРКЕТПЛЕЙС</p><h1 data-i="heroTitle">Промышленное оборудование<br>со всего мира.</h1><p class="lead" data-i="heroSub">Найдите товары и производителей для вашего бизнеса.</p><div class="search-area"><form class="searchbox" id="heroSearch"><input name="search" type="search" id="heroInput" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="heroSuggestions" data-ph="searchPH" placeholder="Поиск оборудования или производителя" aria-label="Поиск"><button class="btn" type="submit" data-i="search">Найти товары</button></form><div class="suggestions" id="heroSuggestions" role="listbox" hidden></div></div></div></div></section>
 <section class="home-nav" data-page="home" aria-label="Marketplace navigation"><div class="wrap"><a class="home-route" href="#catalog"><div><h2 data-i="homeCatalogue">Каталог оборудования</h2><p data-i="homeCatalogueSub">Найти товары и модели</p></div><span class="route-arrow" aria-hidden="true">→</span></a><a class="home-route" href="#industries"><div><h2 data-i="homeIndustries">70 отраслевых направлений</h2><p data-i="homeIndustriesSub">Выбрать нужную категорию</p></div><span class="route-arrow" aria-hidden="true">→</span></a><a class="home-route home-route-supplier" href="#suppliers"><div><h2 data-i="homeSupplier">Поставщикам</h2><p data-i="homeSupplierSub">Подготовить карточку товара</p></div><span class="route-arrow" aria-hidden="true">→</span></a></div></section>
@@ -379,6 +391,87 @@ rerender();showPage(false);const initialState=refreshCatalog();
 if(new URLSearchParams(location.search).get('owner')==='1')initialState.then(showAccount);
 if(new URLSearchParams(location.search).get('showcase')==='pudu')showPudu();
 const modelParam=new URLSearchParams(location.search).get('model');if(modelParam)initialState.then(()=>{if(currentProducts().some(p=>p.id===modelParam)){goCatalog();showProduct(modelParam)}});
+})();
+</script>
+
+<script>
+(()=>{
+'use strict';
+const q=s=>document.querySelector(s),toggle=q('#marketToggle'),panel=q('#marketPanel'),close=q('#marketClose'),widget=q('#marketWidget'),status=q('#marketStatus');
+const texts={
+ ru:{button:'Биржа',title:'Финансовая биржа',close:'Закрыть',currencies:'Курсы ЦБ РФ',usd:'Доллар США',eur:'Евро',cny:'Китайский юань',note:'Официальный курс за 1 единицу валюты, не биржевая цена.',cbr:'ЦБ РФ',api:'Курсы валют, API',commodities:'Мировые рынки',oil:'Brent',gold:'Золото',silver:'Серебро',copper:'Медь',delay:'Котировки TradingView: индикативные цены и фьючерсы. Возможна задержка; актуальность зависит от рынка.',loading:'Загружаем курсы…',error:'Курсы сейчас недоступны. Проверьте официальный источник.',asof:'Действует с',widget:'Рыночные котировки TradingView',marketLink:'Мировые рынки'},
+ en:{button:'Markets',title:'Financial markets',close:'Close',currencies:'Bank of Russia rates',usd:'US dollar',eur:'Euro',cny:'Chinese yuan',note:'Official RUB rate per currency unit, not an exchange price.',cbr:'Bank of Russia',api:'Currency rates API',commodities:'Global markets',oil:'Brent',gold:'Gold',silver:'Silver',copper:'Copper',delay:'TradingView indicative prices and futures. Quotes may be delayed; availability depends on the market.',loading:'Loading currency rates…',error:'Rates are unavailable. Check the official source.',asof:'Effective',widget:'TradingView market quotes',marketLink:'World markets'},
+ zh:{button:'行情',title:'金融市场',close:'关闭',currencies:'俄罗斯央行汇率',usd:'美元',eur:'欧元',cny:'人民币',note:'每单位外币兑卢布的官方参考汇率，并非交易所成交价。',cbr:'俄罗斯央行',api:'汇率数据 API',commodities:'全球市场',oil:'布伦特原油',gold:'黄金',silver:'白银',copper:'铜',delay:'TradingView 参考报价及期货行情。数据可能延迟，视市场而定。',loading:'正在加载汇率…',error:'暂时无法获取汇率，请查看官方来源。',asof:'生效日期',widget:'TradingView 市场行情',marketLink:'全球市场'}
+};
+const language=()=>document.documentElement.lang.startsWith('zh')?'zh':document.documentElement.lang==='en'?'en':'ru';
+const loc=()=>({ru:'ru-RU',en:'en-US',zh:'zh-CN'}[language()]);
+let data=null,fetching=null,failed=false,widgetLang='',lastRequest=0;
+const storageKey='berger_market_cbr_v1';
+function normalized(raw){
+ if(!raw||typeof raw.Date!=='string'||!/^\d{4}-\d{2}-\d{2}/.test(raw.Date))throw Error('Missing effective date');
+ const date=raw.Date.slice(0,10),ms=Date.parse(date+'T00:00:00Z');
+ if(!Number.isFinite(ms))throw Error('Invalid date');
+ const rates={};for(const code of ['USD','EUR','CNY']){
+  const v=raw.Valute?.[code],n=Number(v?.Nominal),value=Number(v?.Value),previous=Number(v?.Previous);
+  if(!Number.isFinite(n)||n<=0||!Number.isFinite(value)||value<=0||!Number.isFinite(previous)||previous<=0)throw Error('Invalid currency');
+  rates[code]={value:value/n,change:(value/previous-1)*100};
+ }
+ return {date,rates};
+}
+function validCache(c){return c&&Number.isFinite(c.time)&&Date.now()-c.time>=0&&Date.now()-c.time<3600000&&typeof c.raw?.Date==='string'}
+function readCache(){try{const c=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(validCache(c)){data=normalized(c.raw);return true}}catch{}return false}
+function format(n,d){return new Intl.NumberFormat(loc(),{minimumFractionDigits:d,maximumFractionDigits:d}).format(n)}
+function render(){
+ const t=texts[language()];q('#marketToggleText').textContent=t.button;toggle.setAttribute('aria-label',t.title);toggle.title=t.title;q('#marketTitle').textContent=t.title;close.setAttribute('aria-label',t.close);q('#marketCurrencyTitle').textContent=t.currencies;q('#marketCurrencyNote').textContent=t.note;q('#marketCbr').textContent=t.cbr;q('#marketApi').textContent=t.api;q('#marketCommodityTitle').textContent=t.commodities;q('#marketDelay').textContent=t.delay;
+ for(const x of document.querySelectorAll('[data-market-label]'))x.textContent=t[x.dataset.marketLabel];
+ if(!data){status.textContent=failed?t.error:fetching?t.loading:'';return}
+ status.textContent='';q('#marketDate').textContent=t.asof+' '+new Intl.DateTimeFormat(loc(),{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(data.date+'T00:00:00Z'));
+ for(const row of panel.querySelectorAll('[data-currency]')){const v=data.rates[row.dataset.currency],delta=row.querySelector('.market-delta');
+ row.querySelector('.market-value').textContent=format(v.value,2)+' ₽';
+ const change=Math.abs(v.change)<.005?0:v.change;delta.className='market-delta'+(change>0?' up':change<0?' down':'');delta.textContent=(change>0?'+':change<0?'−':'')+format(Math.abs(change),2)+'%';}
+ q('#marketQuick').textContent='USD '+format(data.rates.USD.value,2)+' ₽';
+}
+const endScript='</'+'script>';
+function jsonp(){
+ return new Promise((resolve,reject)=>{
+  const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.title='Currency data';
+  const finish=(error,raw)=>{clearTimeout(timer);window.removeEventListener('message',onMessage);frame.remove();error?reject(error):resolve(raw)};
+  const onMessage=e=>{if(e.source!==frame.contentWindow||e.data?.type!=='berger-market-rates')return;finish(null,e.data.rates)};
+  const timer=setTimeout(()=>finish(Error('Rate source timed out')),6500);window.addEventListener('message',onMessage);
+  frame.srcdoc='<!doctype html><meta charset="utf-8"><script>window.CBR_XML_Daily_Ru=function(rates){parent.postMessage({type:"berger-market-rates",rates},"*")};'+endScript+'<script src="https://www.cbr-xml-daily.ru/daily_jsonp.js">'+endScript;
+  document.body.appendChild(frame);
+ });
+}
+async function loadRates(){
+ if(fetching)return fetching;if(readCache()){render();return}if(Date.now()-lastRequest<15000)return;
+ lastRequest=Date.now();failed=false;
+ fetching=(async()=>{
+  let raw;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+  try{const response=await fetch('https://www.cbr-xml-daily.ru/daily_json.js',{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,cache:'default'});if(!response.ok)throw Error('Rates unavailable');raw=await response.json();normalized(raw)}
+  catch{await new Promise(r=>setTimeout(r,1100));raw=await jsonp()}
+  finally{clearTimeout(timeout)}
+  data=normalized(raw);try{sessionStorage.setItem(storageKey,JSON.stringify({time:Date.now(),raw}))}catch{}
+ })().catch(()=>{failed=true}).finally(()=>{fetching=null;render()});
+ render();return fetching;
+}
+function showWidget(){
+ const l=language(),t=texts[l];if(widgetLang===l&&widget.firstElementChild)return;
+ widgetLang=l;const frame=document.createElement('iframe');
+ frame.title=t.widget;frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');frame.referrerPolicy='no-referrer';frame.loading='lazy';
+ const config={title:t.commodities,tabs:[{title:t.commodities,symbols:[{s:'TVC:UKOIL',d:t.oil},{s:'TVC:GOLD',d:t.gold},{s:'TVC:SILVER',d:t.silver},{s:'COMEX:HG1!',d:t.copper}]}],width:'100%',height:'100%',showChart:false,showSymbolLogo:true,locale:l==='zh'?'zh_CN':l,colorTheme:'light',isTransparent:false};
+ frame.srcdoc='<!doctype html><html lang="'+l+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{height:100%;margin:0;overflow:hidden;font:11px Arial,sans-serif}.tradingview-widget-container{height:100%;width:100%;display:flex;flex-direction:column}.tradingview-widget-container__widget{flex:1;min-height:0}.tradingview-widget-copyright{font-size:10px;text-align:center;padding:2px;color:#777}.tradingview-widget-copyright a{color:#633045;text-decoration:none}</style></head><body><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/markets/" target="_blank" rel="noopener nofollow">'+t.marketLink+'</a> by TradingView</div><script src="https://s3.tradingview.com/external-embedding/embed-widget-market-overview.js" async>'+JSON.stringify(config)+endScript+'</div></body></html>';
+ widget.replaceChildren(frame);
+}
+function setOpen(open,focus=false){
+ panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+ if(open){render();loadRates();showWidget();close.focus({preventScroll:true})}else if(focus)toggle.focus({preventScroll:true});
+}
+toggle.addEventListener('click',()=>setOpen(panel.hidden,true));close.addEventListener('click',()=>setOpen(false,true));
+document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target))setOpen(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();setOpen(false,true)}});
+window.addEventListener('hashchange',()=>setOpen(false));
+new MutationObserver(()=>{render();if(!panel.hidden)showWidget()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+render();if(readCache())render();else loadRates();
 })();
 </script>
 </body></html>
