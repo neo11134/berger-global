@@ -39,7 +39,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('#lang').selectOption('en');assert.equal(await page.locator('#marketToggleText').innerText(),'Markets');await page.locator('#lang').selectOption('ru');
  await page.locator('.home-route[href="#industries"]').click();await page.locator('.industry').first().waitFor();
  assert.equal(await page.locator('.industry').count(),10);assert.equal(new Set(await page.locator('.industry img').evaluateAll(imgs=>imgs.map(x=>x.getAttribute('src')))).size,10);
- assert.equal(await page.locator('.product').count(),11);
+ assert.equal(await page.locator('.product').count(),23);
  await page.screenshot({path:path.join(output,'industries.png'),fullPage:true});
  await page.locator('.industry[data-group="agriculture"]').click();await page.locator('#industryDetail').waitFor();
  assert.equal(await page.locator('[data-pick]').count(),7);assert.equal(await page.locator('#industryGrid').isVisible(),false);
@@ -53,7 +53,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('#searchQuery').fill('xxxxxxxxxxx');
  assert.equal(await page.locator('.product').count(),0);
  await page.locator('#resetFilters').click();
- assert.equal(await page.locator('.product').count(),11);
+ assert.equal(await page.locator('.product').count(),23);
  await page.locator('[data-compare]').nth(0).click();await page.locator('[data-compare]').nth(1).click();await page.locator('#compareOpen').click();
  await page.locator('.comparison-table').waitFor();assert.equal(await page.locator('.comparison-table thead th').count(),3);
  await page.locator('#closeModal').click();await page.locator('#compareClear').click();
@@ -61,9 +61,15 @@ const server=http.createServer((req,res)=>{
  await page.locator('#resetFilters').click();
  await page.locator('#searchQuery').fill('Jiangsong');assert.equal(await page.locator('.product').count(),5);
  await page.locator('#searchQuery').fill('MEFERI');assert.equal(await page.locator('.product').count(),6);
+ await page.locator('#searchQuery').fill('Tiegong');assert.equal(await page.locator('.product').count(),12);
  await page.locator('#resetFilters').click();
- assert.ok(await page.locator('#countrySelect option[value=China]').count());assert.ok(await page.locator('#countrySelect option').count()>=49);assert.equal(await page.locator('#countrySelect option[value=China]').innerText(),'Китай');await page.locator('#countrySelect').selectOption('Germany');assert.equal(await page.locator('.product').count(),0);assert.match(await page.locator('.empty h3').innerText(),/Пока нет товаров из этой страны/);await page.locator('#countrySelect').selectOption('China');assert.equal(await page.locator('.product').count(),11);await page.locator('#resetFilters').click();
- assert.equal(await page.locator('.product .flag').filter({hasText:'Из каталога производителя'}).count(),11);
+ await page.locator('#categorySelect').selectOption('rail');assert.equal(await page.locator('.product').count(),12);
+ assert.equal(await page.locator('.product-maker').filter({hasText:'Jinzhou Tiegong'}).count(),12);
+ assert.equal(await page.locator('.product img[src^="data:image/webp;base64,"]').count(),12);
+ await page.locator('[data-detail="tiegong-yd-22ii"]').first().click();await page.locator('#modal[open]').waitFor();assert.match(await page.locator('#modalTitle').innerText(),/YD-22II/);await page.locator('#closeModal').click();
+ await page.locator('#resetFilters').click();
+ assert.ok(await page.locator('#countrySelect option[value=China]').count());assert.ok(await page.locator('#countrySelect option').count()>=49);assert.equal(await page.locator('#countrySelect option[value=China]').innerText(),'Китай');await page.locator('#countrySelect').selectOption('Germany');assert.equal(await page.locator('.product').count(),0);assert.match(await page.locator('.empty h3').innerText(),/Пока нет товаров из этой страны/);await page.locator('#countrySelect').selectOption('China');assert.equal(await page.locator('.product').count(),23);await page.locator('#resetFilters').click();
+ assert.equal(await page.locator('.product .flag').filter({hasText:'Из каталога производителя'}).count(),23);
  await page.locator('[data-favorite]').first().click();await page.locator('#savedTab').click();
  assert.equal(await page.locator('.product').count(),1);
  await page.locator('#allTab').click();await page.locator('[data-detail]').first().click();
@@ -122,6 +128,6 @@ const server=http.createServer((req,res)=>{
  await page.route(u=>u.pathname==='/market-api.php'&&u.searchParams.get('action')==='state',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({enabled:true,owner_only:true,profile:null,products:[]})}));
  await page.goto(url+'?owner=1');await page.locator('#signin').waitFor();assert.equal(await page.locator('#signup').count(),0);await page.locator('#signin').click();await page.locator('#authForm').waitFor();assert.equal(await page.locator('input[name=password]').getAttribute('type'),'password');
  await page.locator('#closeModal').click();
- console.log('PASS: compact home, industry subcategories, image versioning, search suggestions, filters, sorting, comparison, direct product links, owner sign-in, 70 categories, 11 official models, favourites, 3 languages, draft and mobile layout.');
+ console.log('PASS: compact home, industry subcategories, image versioning, search suggestions, filters, sorting, comparison, direct product links, owner sign-in, 70 categories, 23 official catalogue cards, favourites, 3 languages, draft and mobile layout.');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
